@@ -158,11 +158,22 @@ jobs:
         run: |
           set -euo pipefail
           apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
-          for apk in app/build/outputs/apk/release/*.apk; do
-            # Newer apksigner names the scheme, as in "V2 Signer: certificate SHA-256 digest: ..."
-            actual=$("$apksigner" verify --print-certs "$apk" | sed -nE 's/^.*Signer.*certificate SHA-256 digest: //p' | sort -u)
-            if [ -z "$actual" ] || [ "${actual,,}" != "${EXPECTED,,}" ]; then
-              echo "::error::$apk is signed with '${actual//$'\n'/, }', expected $EXPECTED"
+          expected=$(tr -d ': \n' <<< "${EXPECTED,,}")
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/release/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "::error::No release APKs were built"
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            certs=$("$apksigner" verify --print-certs "$apk") || {
+              echo "::error::apksigner could not verify $apk"
+              exit 1
+            }
+            # Older apksigner prints "Signer #1 certificate ...", newer "V2 Signer: certificate ..."
+            actual=$(sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer:) certificate SHA-256 digest: //p' <<< "$certs" | sort -u)
+            if [ -z "$actual" ] || [ "${actual,,}" != "$expected" ]; then
+              echo "::error::$apk is signed with '${actual//$'\n'/, }', expected $expected"
               exit 1
             fi
           done
