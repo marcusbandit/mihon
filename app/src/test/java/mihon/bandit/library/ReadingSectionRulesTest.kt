@@ -47,35 +47,39 @@ class ReadingSectionRulesTest {
         val behind = libraryManga(total = 10, read = 2, status = MangaStatus.OnHiatus, fetchedAt = now - 30.days)
 
         resolve(caughtUp) shouldBe ReadingSection.Hiatus
-        resolve(caughtUp, hiatusSince = now) shouldBe ReadingSection.Hiatus
-        resolve(behind, hiatusSince = now) shouldBe ReadingSection.Hiatus
+        resolve(caughtUp, hiatus = fromReading(now)) shouldBe ReadingSection.Hiatus
+        resolve(behind, hiatus = fromReading(now)) shouldBe ReadingSection.Hiatus
     }
 
     @Test
-    fun `plan to read entries on hiatus stay in plan to read`() {
-        val manga = libraryManga(total = 10, read = 0, status = MangaStatus.OnHiatus)
+    fun `plan to read entries on hiatus stay put even once started`() {
+        val unstarted = libraryManga(total = 10, read = 0, status = MangaStatus.OnHiatus)
+        val records = ReadingSectionRules.reconcileHiatus(listOf(unstarted), emptyMap(), emptyMap(), now)
+        val started = unstarted.copy(readCount = 1)
 
-        resolve(manga) shouldBe ReadingSection.PlanToRead
-        ReadingSectionRules.reconcileHiatus(listOf(manga), emptyMap(), emptyMap(), now).shouldBeEmpty()
+        resolve(unstarted, hiatus = records[unstarted.id]) shouldBe ReadingSection.PlanToRead
+        records shouldBe mapOf(unstarted.id to HiatusRecord(now.toEpochMilliseconds(), fromReading = false))
+        resolve(started, hiatus = records[started.id]) shouldBe ReadingSection.Behind
     }
 
     @Test
     fun `a chapter fetched after the hiatus began moves the entry back to reading`() {
         val manga = libraryManga(total = 11, read = 10, status = MangaStatus.OnHiatus, fetchedAt = now + 1.days)
 
-        resolve(manga, hiatusSince = now) shouldBe ReadingSection.Behind
+        resolve(manga, hiatus = fromReading(now)) shouldBe ReadingSection.Behind
     }
 
     @Test
     fun `the source status changing back moves the entry back to reading`() {
         val manga = libraryManga(total = 10, read = 10, status = MangaStatus.Ongoing, fetchedAt = now - 30.days)
 
-        resolve(manga, hiatusSince = now) shouldBe ReadingSection.CaughtUp
-        ReadingSectionRules.reconcileHiatus(listOf(manga), emptyMap(), mapOf(manga.id to now), now).shouldBeEmpty()
+        resolve(manga, hiatus = fromReading(now)) shouldBe ReadingSection.CaughtUp
+        ReadingSectionRules.reconcileHiatus(listOf(manga), emptyMap(), mapOf(manga.id to fromReading(now)), now)
+            .shouldBeEmpty()
     }
 
     @Test
-    fun `reconcile records entries in reading and keeps when their hiatus began`() {
+    fun `reconcile records new hiatuses and keeps known ones`() {
         val reading = libraryManga(id = 1, total = 10, read = 10, status = MangaStatus.OnHiatus)
         val known = libraryManga(id = 2, total = 10, read = 5, status = MangaStatus.OnHiatus)
         val onHoldOnTracker = libraryManga(id = 3, total = 10, read = 5, status = MangaStatus.OnHiatus)
@@ -85,18 +89,24 @@ class ReadingSectionRulesTest {
         val result = ReadingSectionRules.reconcileHiatus(
             library = listOf(reading, known, onHoldOnTracker, ongoing),
             trackerStatuses = mapOf(3L to ReadingStatus.OnHold),
-            hiatusSince = mapOf(2L to earlier, 4L to earlier, 99L to earlier),
+            records = mapOf(2L to fromReading(earlier), 4L to fromReading(earlier), 99L to fromReading(earlier)),
             now = now,
         )
 
-        result shouldBe mapOf(1L to now, 2L to earlier)
+        result shouldBe mapOf(
+            1L to fromReading(now),
+            2L to fromReading(earlier),
+            3L to HiatusRecord(now.toEpochMilliseconds(), fromReading = false),
+        )
     }
 
     private fun resolve(
         manga: LibraryManga,
         trackerStatus: ReadingStatus? = null,
-        hiatusSince: Instant? = null,
-    ) = ReadingSectionRules.resolve(manga, trackerStatus, hiatusSince)
+        hiatus: HiatusRecord? = null,
+    ) = ReadingSectionRules.resolve(manga, trackerStatus, hiatus)
+
+    private fun fromReading(since: Instant) = HiatusRecord(since.toEpochMilliseconds(), fromReading = true)
 
     private fun libraryManga(
         id: Long = 1,
