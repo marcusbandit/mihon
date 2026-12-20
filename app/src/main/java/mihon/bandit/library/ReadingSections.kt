@@ -8,11 +8,14 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.library.LibraryItem
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
+import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryManga
@@ -21,7 +24,6 @@ import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.model.Track
 import tachiyomi.i18n.MR
 import kotlin.time.Clock
-import kotlin.time.Instant
 
 /** Places library entries in [ReadingSection]s and keeps the hiatus record in step with the library. */
 @Inject
@@ -32,34 +34,39 @@ class ReadingSections(
     private val getTracksPerManga: GetTracksPerManga,
     private val trackerManager: TrackerManager,
     private val hiatusStore: HiatusStore,
+    @AppCoroutineScope private val appScope: CoroutineScope,
 ) {
 
     data class Inputs(
         val trackerStatuses: Map</* Manga */ Long, ReadingStatus> = emptyMap(),
-        val hiatusSince: Map</* Manga */ Long, Instant> = emptyMap(),
+        val hiatusRecords: Map</* Manga */ Long, HiatusRecord> = emptyMap(),
     )
 
+    /**
+     * Tracker statuses and hiatus records for [group]. Collecting it also brings the hiatus records up to date in the
+     * background, for changes made since the last library update, without holding up the library's first frame.
+     */
     fun subscribe(): Flow<Inputs> {
         return combine(
             getTracksPerManga.subscribe().map(::trackerStatuses),
             hiatusStore.changes(),
             ::Inputs,
         )
-            .onStart { reconcile() }
+            .onStart { appScope.launch { reconcile() } }
             .distinctUntilChanged()
     }
 
-    /** Records entries in Reading that went on hiatus and forgets the ones whose source status moved on. */
+    /** Records entries whose source went on hiatus and forgets the ones whose source status moved on. */
     suspend fun reconcile() {
         val library = getLibraryManga.await()
         val trackerStatuses = trackerStatuses(getTracksPerManga.await())
-        val hiatusSince = ReadingSectionRules.reconcileHiatus(
+        val records = ReadingSectionRules.reconcileHiatus(
             library = library,
             trackerStatuses = trackerStatuses,
-            hiatusSince = hiatusStore.get(),
+            records = hiatusStore.get(),
             now = Clock.System.now(),
         )
-        hiatusStore.set(hiatusSince)
+        hiatusStore.set(records)
     }
 
     suspend fun filter(library: List<LibraryManga>, section: ReadingSection): List<LibraryManga> {
@@ -68,8 +75,8 @@ class ReadingSections(
     }
 
     /**
-     * Groups [items] by section as virtual categories, ahead of the manual ones. Reading always shows so the library
-     * can open on it, and On hold shows both its subsections whenever either has entries.
+     * Groups [items] by section as virtual categories, ahead of the manual ones. Every section shows even when empty,
+     * since the library addresses its pages by index and a section coming and going would move the reader elsewhere.
      */
     fun group(
         items: List<LibraryItem>,
@@ -77,10 +84,8 @@ class ReadingSections(
         categories: List<Category>,
     ): Map<Category, List</* LibraryItem */ Long>> {
         val itemsBySection = items.groupBy({ resolve(it.libraryManga, inputs) }, { it.id })
-        val visibleStatuses = itemsBySection.keys.mapTo(mutableSetOf(ReadingStatus.Reading)) { it.status }
         val flags = categories.find { it.isSystemCategory }?.flags ?: 0L
         return ReadingSection.entries
-            .filter { it.status in visibleStatuses }
             .associate { section ->
                 val category = Category(
                     id = section.categoryId,
@@ -96,7 +101,7 @@ class ReadingSections(
         return ReadingSectionRules.resolve(
             manga = manga,
             trackerStatus = inputs.trackerStatuses[manga.id],
-            hiatusSince = inputs.hiatusSince[manga.id],
+            hiatus = inputs.hiatusRecords[manga.id],
         )
     }
 
