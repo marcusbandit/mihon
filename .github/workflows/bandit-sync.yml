@@ -159,9 +159,10 @@ jobs:
           set -euo pipefail
           apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
           for apk in app/build/outputs/apk/release/*.apk; do
-            actual=$("$apksigner" verify --print-certs "$apk" | sed -nE 's/^Signer #1 certificate SHA-256 digest: //p')
-            if [ "${actual,,}" != "${EXPECTED,,}" ]; then
-              echo "::error::$apk is signed with $actual, expected $EXPECTED"
+            # Newer apksigner names the scheme, as in "V2 Signer: certificate SHA-256 digest: ..."
+            actual=$("$apksigner" verify --print-certs "$apk" | sed -nE 's/^.*Signer.*certificate SHA-256 digest: //p' | sort -u)
+            if [ -z "$actual" ] || [ "${actual,,}" != "${EXPECTED,,}" ]; then
+              echo "::error::$apk is signed with '${actual//$'\n'/, }', expected $EXPECTED"
               exit 1
             fi
           done
