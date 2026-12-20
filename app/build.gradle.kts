@@ -450,3 +450,17 @@ androidComponents {
         it.packaging.resources.excludes.add("META-INF/*.version")
     }
 }
+
+// marcusbandit/mihon fork: its own app id so it installs next to Mihon, and the release number from the sync
+// workflow on the version name. Kept as one block at the end of the file so rebases onto upstream stay clean.
+android.defaultConfig.applicationIdSuffix = ".bandit"
+
+val banditBuild = providers.gradleProperty("banditBuild").orNull
+if (banditBuild != null) {
+    androidComponents.onVariants { variant ->
+        variant.outputs.forEach { output ->
+            val versionName = output.versionName.get()
+            output.versionName.set("$versionName-bandit.$banditBuild")
+        }
+    }
+}
