@@ -25,6 +25,8 @@ permissions:
 
 env:
   UPSTREAM_REPO: https://github.com/mihonapp/mihon.git
+  # With an upstream remote present, gh would otherwise target mihonapp/mihon
+  GH_REPO: ${{ github.repository }}
 
 jobs:
   sync:
