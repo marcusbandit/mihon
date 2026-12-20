@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.DownloadDropdownMenu
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.manga.DownloadAction
@@ -59,6 +60,7 @@ import mihon.icons.materialsymbols.rounded.BookmarkRemove
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.DoneAll
 import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.HourglassEmpty
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.RemoveDone
 import mihon.icons.materialsymbols.rounded.SwapCalls
@@ -238,6 +240,7 @@ fun LibraryBottomActionMenu(
     onDeleteClicked: () -> Unit,
     onMigrateClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    hiatusAction: AppBar.OverflowAction? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -251,7 +254,7 @@ fun LibraryBottomActionMenu(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             val haptic = LocalHapticFeedback.current
-            val confirm = remember { mutableStateListOf(false, false, false, false, false, false) }
+            val confirm = remember { mutableStateListOf(false, false, false, false, false, false, false) }
             var resetJob by remember { mutableStateOf<Job?>(null) }
             val onLongClickItem: (Int) -> Unit = { toConfirmIndex ->
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -324,6 +327,15 @@ fun LibraryBottomActionMenu(
                         onLongClick = { onLongClickItem(5) },
                         onClick = onDeleteClicked,
                     )
+                    if (hiatusAction != null) {
+                        Button(
+                            title = hiatusAction.title,
+                            icon = MaterialSymbols.Rounded.HourglassEmpty,
+                            toConfirm = confirm[6],
+                            onLongClick = { onLongClickItem(6) },
+                            onClick = hiatusAction.onClick,
+                        )
+                    }
                 } else {
                     var overflowMenuOpen by remember { mutableStateOf(false) }
                     Button(
@@ -346,6 +358,15 @@ fun LibraryBottomActionMenu(
                                 text = { Text(stringResource(MR.strings.action_delete)) },
                                 onClick = onDeleteClicked,
                             )
+                            if (hiatusAction != null) {
+                                DropdownMenuItem(
+                                    text = { Text(hiatusAction.title) },
+                                    onClick = {
+                                        overflowMenuOpen = false
+                                        hiatusAction.onClick()
+                                    },
+                                )
+                            }
                         }
                     }
                 }
