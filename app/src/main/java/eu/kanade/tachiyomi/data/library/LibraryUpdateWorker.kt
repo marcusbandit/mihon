@@ -191,7 +191,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
             libraryManga.filter {
                 val included = includedCategories.isEmpty() || it.categories.intersect(includedCategories).isNotEmpty()
                 val excluded = it.categories.intersect(excludedCategories).isNotEmpty()
-                included && !excluded || it.id in onHiatus
+                val inUpdateCategories = included && !excluded
+                inUpdateCategories || it.id in onHiatus
             }
         }
 
@@ -206,14 +207,14 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         mangaToUpdate = listToUpdate
             .filter {
                 when {
+                    it.id in onHiatus -> true
+
                     it.manga.updateStrategy == UpdateStrategy.ONLY_FETCH_ONCE && it.totalChapters > 0L -> {
                         skippedUpdates.add(
                             it.manga to context.stringResource(MR.strings.skipped_reason_not_always_update),
                         )
                         false
                     }
-
-                    it.id in onHiatus -> true
 
                     MANGA_NON_COMPLETED in restrictions && it.manga.status == MangaStatus.Completed -> {
                         skippedUpdates.add(it.manga to context.stringResource(MR.strings.skipped_reason_completed))
