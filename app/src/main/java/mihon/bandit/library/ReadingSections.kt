@@ -56,17 +56,31 @@ class ReadingSections(
             .distinctUntilChanged()
     }
 
-    /** Records entries whose source went on hiatus and forgets the ones whose source status moved on. */
+    /**
+     * Records entries whose source went on hiatus, forgets the ones whose source status moved on, and ends the reader's
+     * own hiatus marks once a chapter arrives.
+     */
     suspend fun reconcile() {
         val library = getLibraryManga.await()
         val trackerStatuses = trackerStatuses(getTracksPerManga.await())
-        val records = ReadingSectionRules.reconcileHiatus(
-            library = library,
-            trackerStatuses = trackerStatuses,
-            records = hiatusStore.get(),
-            now = Clock.System.now(),
-        )
-        hiatusStore.set(records)
+        hiatusStore.update { records ->
+            ReadingSectionRules.reconcileHiatus(
+                library = library,
+                trackerStatuses = trackerStatuses,
+                records = records,
+                now = Clock.System.now(),
+            )
+        }
+    }
+
+    /** Puts the entries with [mangaIds] in Hiatus until a chapter arrives, or takes them out of it. */
+    fun markHiatus(mangaIds: Collection<Long>, onHiatus: Boolean) {
+        appScope.launch {
+            val library = getLibraryManga.await().filter { it.id in mangaIds }
+            hiatusStore.update { records ->
+                ReadingSectionRules.markHiatus(library, records, onHiatus, Clock.System.now())
+            }
+        }
     }
 
     suspend fun filter(library: List<LibraryManga>, section: ReadingSection): List<LibraryManga> {
