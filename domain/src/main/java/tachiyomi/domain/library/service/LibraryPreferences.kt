@@ -41,21 +41,21 @@ class LibraryPreferences(
         Preference.appStateKey("library_update_last_timestamp"),
         0L,
     )
-    val autoUpdateInterval: Preference<Int> = preferenceStore.getInt("pref_library_update_interval_key", 0)
+    // Updates run on their own by default, rather than only when asked for
+    val autoUpdateInterval: Preference<Int> = preferenceStore.getInt("pref_library_update_interval_key", 12)
 
     val autoUpdateDeviceRestrictions: Preference<Set<String>> = preferenceStore.getStringSet(
         "library_update_restriction",
         setOf(
-            DEVICE_ONLY_ON_WIFI,
+            DEVICE_NETWORK_NOT_METERED,
         ),
     )
     val autoUpdateMangaRestrictions: Preference<Set<String>> = preferenceStore.getStringSet(
         "library_update_manga_restriction",
+        // Skipping entries with unread chapters, unstarted ones or ones outside their predicted release period left
+        // most of the library stale, so only finished series are skipped
         setOf(
-            MANGA_HAS_UNREAD,
             MANGA_NON_COMPLETED,
-            MANGA_NON_READ,
-            MANGA_OUTSIDE_RELEASE_PERIOD,
         ),
     )
 
