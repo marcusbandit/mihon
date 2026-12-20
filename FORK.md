@@ -42,3 +42,12 @@ The sync workflow needs:
 
 Every release must be signed with the same key, or updates stop installing over the app. Keep a copy of the keystore
 somewhere safe outside the repo; GitHub can't hand a secret back.
+
+## Known limits
+
+- Tracker logins use Mihon's redirect links, so with Mihon installed too, Android asks which app should finish the
+  login. Pick Mihon Bandit.
+- Release builds keep upstream's version code, since upstream's data migrations are keyed on it, and only the
+  version name carries the fork's release number. Android installs an update with an equal version code.
+- The fork's strings live in `app/src/main/res/values/strings_bandit.xml` rather than the i18n module, and its
+  changes are listed here and in release notes rather than in `CHANGELOG.md`, so rebases don't conflict there.
