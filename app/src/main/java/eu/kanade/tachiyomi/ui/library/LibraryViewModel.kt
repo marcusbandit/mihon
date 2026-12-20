@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import mihon.bandit.library.ReadingSections
 import mihon.core.common.utils.mutate
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.library.model.search.QueryNode
@@ -99,6 +100,7 @@ class LibraryViewModel(
     private val downloadManager: DownloadManager,
     private val downloadCache: DownloadCache,
     private val trackerManager: TrackerManager,
+    private val readingSections: ReadingSections,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -109,7 +111,8 @@ class LibraryViewModel(
 
     private val dialog = MutableStateFlow<Dialog?>(null)
 
-    private val activeCategoryIndex = MutableStateFlow(libraryPreferences.lastUsedCategory.get())
+    // The library opens on its first section, Reading > Caught up
+    private val activeCategoryIndex = MutableStateFlow(0)
 
     private val displayPreferences = combine(
         libraryPreferences.categoryTabs.changes(),
@@ -175,11 +178,11 @@ class LibraryViewModel(
         )
     }
         .distinctUntilChanged()
-        .map { data ->
+        .combine(readingSections.subscribe()) { data, sectionInputs ->
+            val sections = readingSections.group(data.favorites, sectionInputs, data.categories)
             Library(
                 data = data,
-                groupedFavorites = data.favorites
-                    .applyGrouping(data.categories, data.showSystemCategory)
+                groupedFavorites = (sections + data.favorites.applyGrouping(data.categories, data.showSystemCategory))
                     .applySort(data.favoritesById, data.tracksMap, data.loggedInTrackerIds),
             )
         }
@@ -724,8 +727,9 @@ class LibraryViewModel(
             // Create a copy of selected manga
             val mangaList = selectedManga
 
-            // Hide the default category because it has a different behavior than the ones from db.
-            val categories = state.value.displayedCategories.filter { it.id != 0L }
+            // Hide the default category because it has a different behavior than the ones from db, and the reading
+            // sections, which aren't categories a manga can be put in.
+            val categories = state.value.displayedCategories.filter { it.id > 0L }
 
             val mangaCategoryIds = mangaList.map { getCategoryIds(it) }
             val common = mangaCategoryIds.reduceOrNull { set1, set2 -> set1 intersect set2 }.orEmpty()
