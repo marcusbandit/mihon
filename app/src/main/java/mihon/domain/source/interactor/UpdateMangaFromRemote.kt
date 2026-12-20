@@ -80,7 +80,11 @@ class UpdateMangaFromRemote(
                 val remoteManga = if (updateDetails) {
                     fetchedManga
                 } else {
-                    manga.toSManga().apply { memo = fetchedManga.memo }
+                    // The status is kept current regardless, since the library's hiatus handling reads it
+                    manga.toSManga().apply {
+                        memo = fetchedManga.memo
+                        status = fetchedManga.status
+                    }
                 }
                 val language = (remoteManga.language?.takeIf { it.isNotEmpty() } ?: source.language).lowercase()
                 awaitUpdateFromSource(manga, remoteManga, language, manualFetch)
