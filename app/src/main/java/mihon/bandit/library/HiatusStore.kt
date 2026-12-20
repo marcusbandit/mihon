@@ -30,7 +30,11 @@ class HiatusStore(
 
     fun changes(): Flow<Map<Long, HiatusRecord>> = preference.changes()
 
-    fun set(records: Map<Long, HiatusRecord>) {
-        if (records != preference.get()) preference.set(records)
+    /** Replaces the records with [transform] of the current ones, one caller at a time so no change is lost. */
+    @Synchronized
+    fun update(transform: (Map<Long, HiatusRecord>) -> Map<Long, HiatusRecord>) {
+        val current = preference.get()
+        val updated = transform(current)
+        if (updated != current) preference.set(updated)
     }
 }
