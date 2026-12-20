@@ -44,6 +44,8 @@ import kotlinx.datetime.toLocalDateTime
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.app.di.appGraph
+import mihon.bandit.library.ReadingSection
+import mihon.bandit.library.ReadingSections
 import mihon.core.metro.metroGraph
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
 import mihon.domain.source.interactor.UpdateMangaFromRemote
@@ -104,6 +106,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
     @Inject private lateinit var notifier: LibraryUpdateNotifier
 
+    @Inject private lateinit var readingSections: ReadingSections
+
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
 
     override suspend fun doWork(): Result {
@@ -133,6 +137,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         return withContext(Dispatchers.IO) {
             try {
                 updateChapterList()
+                readingSections.reconcile()
                 Result.success()
             } catch (e: Exception) {
                 if (e is CancellationException) {
@@ -167,8 +172,11 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
      */
     private suspend fun addMangaToQueue(categoryId: Long) {
         val libraryManga = getLibraryManga.await()
+        val section = ReadingSection.fromCategoryId(categoryId)
 
-        val listToUpdate = if (categoryId != -1L) {
+        val listToUpdate = if (section != null) {
+            readingSections.filter(libraryManga, section)
+        } else if (categoryId != -1L) {
             libraryManga.filter { categoryId in it.categories }
         } else {
             val includedCategories = libraryPreferences.updateCategories.get().map { it.toLong() }
