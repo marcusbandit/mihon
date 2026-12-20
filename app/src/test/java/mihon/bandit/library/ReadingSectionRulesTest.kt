@@ -42,6 +42,28 @@ class ReadingSectionRulesTest {
     }
 
     @Test
+    fun `a finished series read to the end is completed even while its tracker says reading`() {
+        val finished = libraryManga(total = 10, read = 10, status = MangaStatus.Completed)
+        val ongoing = libraryManga(total = 10, read = 10, status = MangaStatus.Ongoing)
+
+        resolve(finished, trackerStatus = ReadingStatus.Reading) shouldBe ReadingSection.Completed
+        resolve(finished, trackerStatus = ReadingStatus.PlanToRead) shouldBe ReadingSection.Completed
+        ReadingSectionRules.isAheadOfTracker(finished, ReadingStatus.Reading) shouldBe true
+        resolve(ongoing, trackerStatus = ReadingStatus.Reading) shouldBe ReadingSection.CaughtUp
+        ReadingSectionRules.isAheadOfTracker(ongoing, ReadingStatus.Reading) shouldBe false
+    }
+
+    @Test
+    fun `a finished series keeps a tracker's deliberate on hold or drop`() {
+        val finished = libraryManga(total = 10, read = 10, status = MangaStatus.Completed)
+
+        resolve(finished, trackerStatus = ReadingStatus.OnHold) shouldBe ReadingSection.OnHold
+        resolve(finished, trackerStatus = ReadingStatus.Dropped) shouldBe ReadingSection.Dropped
+        ReadingSectionRules.isAheadOfTracker(finished, ReadingStatus.Dropped) shouldBe false
+        ReadingSectionRules.isAheadOfTracker(finished, ReadingStatus.Completed) shouldBe false
+    }
+
+    @Test
     fun `reading entries on hiatus move to the hiatus section`() {
         val caughtUp = libraryManga(total = 10, read = 10, status = MangaStatus.OnHiatus, fetchedAt = now - 30.days)
         val behind = libraryManga(total = 10, read = 2, status = MangaStatus.OnHiatus, fetchedAt = now - 30.days)
