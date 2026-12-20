@@ -1,10 +1,23 @@
 package mihon.bandit.library
 
+import kotlinx.serialization.Serializable
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.MangaStatus
 import kotlin.time.Instant
 
-/** Pure rules that place library entries in [ReadingSection]s and keep the hiatus record current. */
+/**
+ * What the library saw when an entry's source went on hiatus.
+ *
+ * @property sinceMillis when the hiatus was first seen.
+ * @property fromReading whether the entry was in Reading then. Only those move to On hold > Hiatus; one that was in
+ *  Plan to read or anywhere else stays where it is, even once the reader starts it.
+ */
+@Serializable
+data class HiatusRecord(val sinceMillis: Long, val fromReading: Boolean) {
+    val since: Instant get() = Instant.fromEpochMilliseconds(sinceMillis)
+}
+
+/** Pure rules that place library entries in [ReadingSection]s and keep the hiatus records current. */
 object ReadingSectionRules {
 
     /** Source statuses after which no more chapters are expected. */
@@ -18,12 +31,12 @@ object ReadingSectionRules {
 
     /**
      * @param trackerStatus the status of a linked tracker, which wins over read progress.
-     * @param hiatusSince when the entry was moved out of Reading for a hiatus, or null if it hasn't been recorded yet.
+     * @param hiatus the entry's hiatus record, or null if none has been made yet.
      */
-    fun resolve(manga: LibraryManga, trackerStatus: ReadingStatus?, hiatusSince: Instant?): ReadingSection {
+    fun resolve(manga: LibraryManga, trackerStatus: ReadingStatus?, hiatus: HiatusRecord?): ReadingSection {
         return when (trackerStatus ?: progressStatus(manga)) {
             ReadingStatus.Reading -> when {
-                isPausedForHiatus(manga, hiatusSince) -> ReadingSection.Hiatus
+                isPausedForHiatus(manga, hiatus) -> ReadingSection.Hiatus
                 manga.unreadCount > 0L -> ReadingSection.Behind
                 else -> ReadingSection.CaughtUp
             }
@@ -35,30 +48,35 @@ object ReadingSectionRules {
     }
 
     /**
-     * Returns the hiatus record for [library]: when each entry that was in Reading went on hiatus. An entry gets a
-     * record the first time it is seen in Reading with the source status ON_HIATUS, keeps it while the source says so,
-     * and loses it once the source status changes. A chapter fetched after the record moves the entry back to Reading
-     * before that, see [resolve]. Entries in any other status never get one, so Plan to read stays where it is.
+     * Returns the hiatus records for [library]. An entry whose source is ON_HIATUS gets a record the first time it is
+     * seen, keeps it while the source says so, and loses it once the source status changes, which moves it back.
      */
     fun reconcileHiatus(
         library: List<LibraryManga>,
         trackerStatuses: Map<Long, ReadingStatus>,
-        hiatusSince: Map<Long, Instant>,
+        records: Map<Long, HiatusRecord>,
         now: Instant,
-    ): Map<Long, Instant> {
+    ): Map<Long, HiatusRecord> {
         return library
             .filter { it.manga.status == MangaStatus.OnHiatus }
-            .mapNotNull { manga ->
-                val since = hiatusSince[manga.id]
-                    ?: now.takeIf { (trackerStatuses[manga.id] ?: progressStatus(manga)) == ReadingStatus.Reading }
-                since?.let { manga.id to it }
+            .associate { manga ->
+                val record = records[manga.id] ?: run {
+                    val status = trackerStatuses[manga.id] ?: progressStatus(manga)
+                    HiatusRecord(now.toEpochMilliseconds(), fromReading = status == ReadingStatus.Reading)
+                }
+                manga.id to record
             }
-            .toMap()
     }
 
-    private fun isPausedForHiatus(manga: LibraryManga, hiatusSince: Instant?): Boolean {
+    /**
+     * An entry in Reading pauses while its source is on hiatus, until a chapter arrives after the hiatus began. Without
+     * a record yet, the hiatus is taken to have begun while it was being read.
+     */
+    private fun isPausedForHiatus(manga: LibraryManga, hiatus: HiatusRecord?): Boolean {
         if (manga.manga.status != MangaStatus.OnHiatus) return false
+        if (hiatus == null) return true
+        if (!hiatus.fromReading) return false
         val lastFetch = manga.chapterFetchedAt
-        return hiatusSince == null || lastFetch == null || lastFetch <= hiatusSince
+        return lastFetch == null || lastFetch <= hiatus.since
     }
 }
