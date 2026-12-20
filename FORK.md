@@ -10,6 +10,9 @@ updates itself from this repo's releases.
   section; without one, read progress does.
 - A series in Reading whose source goes on hiatus moves to On hold > Hiatus, and moves back when the source status
   changes again or a new chapter arrives. A series in Plan to read stays there.
+- Long-press series in the library and pick Mark as on hiatus to put them in Hiatus whatever the source says. They
+  leave it when a new chapter arrives. Every library update checks Hiatus entries, whatever the restrictions and
+  category settings say.
 - Library updates run every 12 hours on any unmetered network by default, and skip only finished series. The toolbar's
   Update all action updates every entry, whatever the restrictions say.
 
