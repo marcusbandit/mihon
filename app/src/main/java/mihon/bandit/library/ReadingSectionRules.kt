@@ -24,6 +24,9 @@ object ReadingSectionRules {
     /** Source statuses after which no more chapters are expected. */
     private val finishedStatuses = setOf(MangaStatus.Completed, MangaStatus.Cancelled)
 
+    /** Tracker statuses that a finished series read to the end has outgrown, unlike a deliberate on hold or drop. */
+    private val outgrownTrackerStatuses = setOf(ReadingStatus.Reading, ReadingStatus.PlanToRead)
+
     fun progressStatus(manga: LibraryManga): ReadingStatus = when {
         !manga.hasStarted -> ReadingStatus.PlanToRead
         manga.unreadCount == 0L && manga.manga.status in finishedStatuses -> ReadingStatus.Completed
@@ -31,12 +34,29 @@ object ReadingSectionRules {
     }
 
     /**
-     * @param trackerStatus the status of a linked tracker, which wins over read progress.
+     * The entry's status: a linked tracker's wins over read progress, except that a finished series read to the end is
+     * completed even while its tracker still says reading.
+     */
+    fun status(manga: LibraryManga, trackerStatus: ReadingStatus?): ReadingStatus {
+        return if (trackerStatus == null || isAheadOfTracker(manga, trackerStatus)) {
+            progressStatus(manga)
+        } else {
+            trackerStatus
+        }
+    }
+
+    /** Whether [manga] is completed while its tracker, at [trackerStatus], still says it isn't. */
+    fun isAheadOfTracker(manga: LibraryManga, trackerStatus: ReadingStatus?): Boolean {
+        return progressStatus(manga) == ReadingStatus.Completed && trackerStatus in outgrownTrackerStatuses
+    }
+
+    /**
+     * @param trackerStatus the status of a linked tracker, which wins over read progress as [status] describes.
      * @param hiatus the entry's hiatus record, or null if none has been made yet.
      */
     fun resolve(manga: LibraryManga, trackerStatus: ReadingStatus?, hiatus: HiatusRecord?): ReadingSection {
         if (hiatus?.manual == true && !hasChapterSince(manga, hiatus)) return ReadingSection.Hiatus
-        return when (trackerStatus ?: progressStatus(manga)) {
+        return when (status(manga, trackerStatus)) {
             ReadingStatus.Reading -> when {
                 isPausedForHiatus(manga, hiatus) -> ReadingSection.Hiatus
                 manga.unreadCount > 0L -> ReadingSection.Behind
@@ -71,7 +91,7 @@ object ReadingSectionRules {
                     !sourceOnHiatus -> null
                     record != null && !record.manual -> record
                     else -> {
-                        val status = trackerStatuses[manga.id] ?: progressStatus(manga)
+                        val status = status(manga, trackerStatuses[manga.id])
                         HiatusRecord(now.toEpochMilliseconds(), fromReading = status == ReadingStatus.Reading)
                     }
                 }

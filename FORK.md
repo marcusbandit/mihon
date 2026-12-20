@@ -7,7 +7,8 @@ updates itself from this repo's releases.
 
 - The library opens on automatic sections built from reading status, ahead of the manual categories: Reading (Caught
   up, Behind), Plan to read, Completed, On hold (On hold, Hiatus) and Dropped. A linked tracker's status decides the
-  section; without one, read progress does.
+  section; without one, read progress does. A finished series read to the end is Completed even while a tracker says
+  reading, and the app sets those trackers to completed when tracking updates are on.
 - A series in Reading whose source goes on hiatus moves to On hold > Hiatus, and moves back when the source status
   changes again or a new chapter arrives. A series in Plan to read stays there.
 - Mark as on hiatus, in a series' ⋮ menu or in the library's ⋮ after long-pressing covers, puts it in Hiatus
