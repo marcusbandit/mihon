@@ -1,0 +1,44 @@
+# Mihon Bandit
+
+A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next to Mihon as `app.mihon.bandit` and
+updates itself from this repo's releases.
+
+## What it changes
+
+- The library opens on automatic sections built from reading status, ahead of the manual categories: Reading (Caught
+  up, Behind), Plan to read, Completed, On hold (On hold, Hiatus) and Dropped. A linked tracker's status decides the
+  section; without one, read progress does.
+- A series in Reading whose source goes on hiatus moves to On hold > Hiatus, and moves back when the source status
+  changes again or a new chapter arrives. A series in Plan to read stays there.
+- Library updates run every 12 hours on any unmetered network by default, and skip only finished series. The toolbar's
+  Update all action updates every entry, whatever the restrictions say.
+
+## Keeping it in sync
+
+The fork is a short stack of commits on top of upstream `main`. New code lives under `app/src/main/java/mihon/bandit/`
+and the fork's resources, and upstream files carry only small hooks into it. Keep it that way: each new feature as
+its own commits, touching as few upstream lines as it can.
+
+`.github/workflows/bandit-sync.yml` runs every Monday, on demand and on every push to `main`. It rebases the fork onto
+upstream `main` and force pushes the result. A clean rebase is built, signed and published as a release tagged
+`v<upstream version>-bandit.<n>`, which the in-app updater installs. A conflict leaves `main` alone and opens an
+issue that says how to resolve it.
+
+Pull requests are built by `.github/workflows/bandit-build.yml`. Merge them with a rebase merge, so the stack keeps its
+small commits. Upstream's own workflows are disabled in this repo's Actions settings.
+
+## Setup
+
+The sync workflow needs:
+
+| Name | Kind | What |
+| --- | --- | --- |
+| `BANDIT_SIGNING_KEY` | secret | Release keystore, base64 |
+| `BANDIT_KEYSTORE_PASSWORD` | secret | Keystore password |
+| `BANDIT_KEY_ALIAS` | secret | Key alias |
+| `BANDIT_KEY_PASSWORD` | secret | Key password |
+| `BANDIT_SYNC_DEPLOY_KEY` | secret | Private half of a deploy key with write access, so the rebase can push upstream's workflow changes |
+| `BANDIT_CERT_SHA256` | variable | SHA-256 of the signing certificate; releases signed with anything else are refused |
+
+Every release must be signed with the same key, or updates stop installing over the app. Keep a copy of the keystore
+somewhere safe outside the repo; GitHub can't hand a secret back.

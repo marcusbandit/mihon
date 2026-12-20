@@ -1,0 +1,203 @@
+name: Upstream sync and release
+
+# Rebases the fork's commits onto mihonapp/mihon main. A clean rebase is pushed to main, then built, signed and
+# published as a release the in-app updater picks up. A conflicting one leaves main alone and opens an issue.
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: Publish a release even if main hasn't changed since the last one
+        type: boolean
+        default: false
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+env:
+  UPSTREAM_REPO: https://github.com/mihonapp/mihon.git
+
+jobs:
+  sync:
+    name: Rebase, build and release
+    if: github.repository == 'marcusbandit/mihon'
+    runs-on: 'ubuntu-26.04'
+
+    steps:
+      # The deploy key can push rebased upstream commits that touch workflow files, which GITHUB_TOKEN can't
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          ssh-key: ${{ secrets.BANDIT_SYNC_DEPLOY_KEY }}
+
+      - name: Rebase onto upstream
+        id: rebase
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM_REPO"
+          git fetch --no-tags upstream main
+
+          before=$(git rev-parse HEAD)
+          echo "upstream=$(git rev-parse upstream/main)" >> "$GITHUB_OUTPUT"
+          if ! git rebase upstream/main; then
+            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/conflicts.txt"
+            git rebase --abort
+            echo "result=conflict" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "result=clean" >> "$GITHUB_OUTPUT"
+
+          if [ "$(git rev-parse HEAD)" != "$before" ]; then
+            git push --force-with-lease="main:$before" origin HEAD:main
+          fi
+
+      - name: Open an issue about the conflict
+        if: steps.rebase.outputs.result == 'conflict'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_SHA: ${{ steps.rebase.outputs.upstream }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Upstream sync conflict"
+          {
+            echo "Rebasing the fork onto mihonapp/mihon@${UPSTREAM_SHA} conflicts, so main was left as it was and no release was made."
+            echo
+            echo "Conflicting files:"
+            echo
+            sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/conflicts.txt"
+            echo
+            echo "Resolve it locally, then push:"
+            echo
+            echo '```bash'
+            echo 'git fetch upstream && git switch main && git pull --rebase=false origin main'
+            echo 'git rebase upstream/main   # fix each conflict, git add, git rebase --continue'
+            echo 'git push --force-with-lease origin main'
+            echo '```'
+            echo
+            echo "The push starts this workflow again, which builds and releases the result. Run: ${RUN_URL}"
+          } > "$RUNNER_TEMP/issue.md"
+
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file "$RUNNER_TEMP/issue.md"
+          else
+            gh issue create --title "$title" --label bug --body-file "$RUNNER_TEMP/issue.md"
+          fi
+
+      - name: Decide on a release
+        id: release
+        if: steps.rebase.outputs.result == 'clean'
+        env:
+          FORCE: ${{ inputs.force_release || false }}
+        run: |
+          set -euo pipefail
+          last_build=$(git tag -l 'v*-bandit.*' | sed -E 's/.*-bandit\.([0-9]+)$/\1/' | sort -n | tail -1)
+          last_tag=$(git tag -l "v*-bandit.${last_build:-0}" | head -1)
+          if [ -n "$last_tag" ] && [ "$(git rev-list -n 1 "$last_tag")" = "$(git rev-parse HEAD)" ] && [ "$FORCE" != "true" ]; then
+            echo "Main is unchanged since $last_tag, nothing to release"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          build=$(( ${last_build:-0} + 1 ))
+          version=$(sed -nE 's/^ *versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -1)
+          tag="v${version}-bandit.${build}"
+          {
+            echo "publish=true"
+            echo "build=$build"
+            echo "tag=$tag"
+            echo "previous=$last_tag"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK
+        if: steps.release.outputs.publish == 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+
+      - name: Set up Gradle
+        if: steps.release.outputs.publish == 'true'
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Decode signing keystore
+        if: steps.release.outputs.publish == 'true'
+        run: echo "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/release.keystore"
+        env:
+          SIGNING_KEY: ${{ secrets.BANDIT_SIGNING_KEY }}
+
+      - name: Build
+        if: steps.release.outputs.publish == 'true'
+        run: ./gradlew assembleRelease -Pdist=github -Pinclude-telemetry=false -PbanditBuild=${{ steps.release.outputs.build }}
+        env:
+          MIHON_GITHUB_RELEASE: true
+          storeFile: ${{ runner.temp }}/release.keystore
+          storePassword: ${{ secrets.BANDIT_KEYSTORE_PASSWORD }}
+          keyAlias: ${{ secrets.BANDIT_KEY_ALIAS }}
+          keyPassword: ${{ secrets.BANDIT_KEY_PASSWORD }}
+
+      # An update only installs over a build signed with the same key, so refuse to publish anything else
+      - name: Check the signing certificate
+        if: steps.release.outputs.publish == 'true'
+        env:
+          EXPECTED: ${{ vars.BANDIT_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
+          for apk in app/build/outputs/apk/release/*.apk; do
+            actual=$("$apksigner" verify --print-certs "$apk" | sed -nE 's/^Signer #1 certificate SHA-256 digest: //p')
+            if [ "${actual,,}" != "${EXPECTED,,}" ]; then
+              echo "::error::$apk is signed with $actual, expected $EXPECTED"
+              exit 1
+            fi
+          done
+
+      - name: Publish the release
+        if: steps.release.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+          PREVIOUS: ${{ steps.release.outputs.previous }}
+          UPSTREAM_SHA: ${{ steps.rebase.outputs.upstream }}
+        run: |
+          set -euo pipefail
+          out=app/build/outputs/apk/release
+          mkdir -p "$RUNNER_TEMP/dist"
+          mv "$out/app-universal-release.apk" "$RUNNER_TEMP/dist/mihon-bandit-$TAG.apk"
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            mv "$out/app-$abi-release.apk" "$RUNNER_TEMP/dist/mihon-bandit-$abi-$TAG.apk"
+          done
+
+          # Every rebase rewrites the fork's commits, so upstream's new commits and the fork's own are listed apart
+          {
+            echo "Based on mihonapp/mihon@${UPSTREAM_SHA:0:7}."
+            if [ -n "$PREVIOUS" ]; then
+              echo
+              echo "### New from upstream"
+              echo
+              git log --no-merges --format='- %s' "$(git merge-base "$PREVIOUS" upstream/main)..upstream/main" | head -60
+            fi
+            echo
+            echo "### Fork changes"
+            echo
+            git log --no-merges --format='- %s' upstream/main..HEAD
+          } > "$RUNNER_TEMP/notes.md"
+
+          gh release create "$TAG" "$RUNNER_TEMP"/dist/*.apk \
+            --target "$(git rev-parse HEAD)" \
+            --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md"
