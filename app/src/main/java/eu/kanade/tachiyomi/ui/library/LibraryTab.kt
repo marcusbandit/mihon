@@ -68,7 +68,8 @@ fun LibraryTab() {
     val snackbarHostState = remember { SnackbarHostState() }
 
     val onClickRefresh: suspend (Category?) -> Boolean = { category ->
-        val started = LibraryUpdateWorker.startNow(context.workManager, category)
+        // Without a category this is the library's Update all action
+        val started = LibraryUpdateWorker.startNow(context.workManager, category, updateAll = category == null)
         scope.launch {
             val msgRes = when {
                 !started -> MR.strings.update_already_running

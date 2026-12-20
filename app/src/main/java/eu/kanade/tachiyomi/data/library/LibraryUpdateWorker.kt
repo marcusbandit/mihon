@@ -132,7 +132,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         libraryPreferences.lastUpdatedTimestamp.set(Clock.System.now().toEpochMilliseconds())
 
         val categoryId = inputData.getLong(KEY_CATEGORY, -1L)
-        addMangaToQueue(categoryId)
+        val updateAll = inputData.getBoolean(KEY_UPDATE_ALL, false)
+        addMangaToQueue(categoryId, updateAll)
 
         return withContext(Dispatchers.IO) {
             try {
@@ -169,12 +170,15 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
      * Adds list of manga to be updated.
      *
      * @param categoryId the ID of the category to update, or -1 if no category specified.
+     * @param updateAll whether to update every entry, ignoring the category and entry restrictions.
      */
-    private suspend fun addMangaToQueue(categoryId: Long) {
+    private suspend fun addMangaToQueue(categoryId: Long, updateAll: Boolean) {
         val libraryManga = getLibraryManga.await()
         val section = ReadingSection.fromCategoryId(categoryId)
 
-        val listToUpdate = if (section != null) {
+        val listToUpdate = if (updateAll) {
+            libraryManga
+        } else if (section != null) {
             readingSections.filter(libraryManga, section)
         } else if (categoryId != -1L) {
             libraryManga.filter { categoryId in it.categories }
@@ -189,7 +193,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
             }
         }
 
-        val restrictions = libraryPreferences.autoUpdateMangaRestrictions.get()
+        val restrictions = if (updateAll) emptySet() else libraryPreferences.autoUpdateMangaRestrictions.get()
         val skippedUpdates = mutableListOf<Pair<Manga, String?>>()
         val timeZone = TimeZone.currentSystemDefault()
         val fetchWindowUpperBound = fetchInterval.getWindow(
@@ -449,6 +453,11 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
          */
         private const val KEY_CATEGORY = "category"
 
+        /**
+         * Key for updating every entry, whatever the category and entry restrictions say.
+         */
+        private const val KEY_UPDATE_ALL = "update_all"
+
         fun setupTask(
             context: Context,
             prefInterval: Int? = null,
@@ -504,6 +513,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         suspend fun startNow(
             workManager: WorkManager,
             category: Category? = null,
+            updateAll: Boolean = false,
         ): Boolean {
             if (workManager.isRunning(TAG)) {
                 // Already running either as a scheduled or manual job
@@ -512,6 +522,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
             val inputData = workDataOf(
                 KEY_CATEGORY to category?.id,
+                KEY_UPDATE_ALL to updateAll,
             )
             val request = OneTimeWorkRequestBuilder<LibraryUpdateWorker>()
                 .addTag(TAG)
