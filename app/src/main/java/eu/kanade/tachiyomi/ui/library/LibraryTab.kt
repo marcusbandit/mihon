@@ -98,9 +98,6 @@ fun LibraryTab() {
                 onClickUnselectAll = viewModel::clearSelection,
                 onClickSelectAll = viewModel::selectAll,
                 onClickInvertSelection = viewModel::invertSelection,
-                selectionActions = listOf(
-                    hiatusSelectionAction(state.selection, hiatusIds, viewModel::markHiatusSelection),
-                ),
                 onClickFilter = viewModel::showSettingsDialog,
                 onClickRefresh = { scope.launch { val _ = onClickRefresh(state.activeCategory) } },
                 onClickGlobalUpdate = { scope.launch { val _ = onClickRefresh(null) } },
@@ -136,6 +133,7 @@ fun LibraryTab() {
                     viewModel.clearSelection()
                     navigator.push(MigrationConfigRoute(selection.toList()))
                 },
+                hiatusAction = hiatusSelectionAction(state.selection, hiatusIds, viewModel::markHiatusSelection),
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },

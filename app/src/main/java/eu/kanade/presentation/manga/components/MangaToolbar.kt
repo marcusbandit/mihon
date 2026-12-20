@@ -16,6 +16,7 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.DownloadDropdownMenu
 import eu.kanade.presentation.manga.DownloadAction
+import mihon.bandit.library.LocalMangaMenuActions
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
@@ -146,6 +147,7 @@ fun MangaToolbar(
                             onClick = onClickEditNotes,
                         ),
                     )
+                    addAll(LocalMangaMenuActions.current)
                 },
             )
         },

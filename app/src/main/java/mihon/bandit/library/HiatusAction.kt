@@ -5,10 +5,7 @@ import androidx.compose.ui.res.stringResource
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.tachiyomi.R
 
-/**
- * The library selection's hiatus action: takes the selection out of Hiatus when all of it is there, and otherwise puts
- * it in.
- */
+/** The hiatus menu entry for [selection]: takes it out of Hiatus when all of it is there, and otherwise puts it in. */
 @Composable
 internal fun hiatusSelectionAction(
     selection: Set</* Manga */ Long>,

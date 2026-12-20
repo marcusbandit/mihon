@@ -1,0 +1,58 @@
+package mihon.bandit.library
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.ContributesIntoMap
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.binding
+import dev.zacsweers.metrox.viewmodel.ViewModelKey
+import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.presentation.components.AppBar
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import tachiyomi.domain.manga.interactor.GetLibraryManga
+import kotlin.time.Duration.Companion.seconds
+
+/** Entries the fork adds to the end of the manga screen's overflow menu. */
+val LocalMangaMenuActions = compositionLocalOf { emptyList<AppBar.AppBarAction>() }
+
+/** Gives the manga screen in [content] a hiatus entry in its overflow menu while the manga is in the library. */
+@Composable
+fun MangaHiatusMenu(mangaId: Long, content: @Composable () -> Unit) {
+    val viewModel = metroViewModel<MangaHiatusViewModel>()
+    val libraryIds by viewModel.libraryIds.collectAsStateWithLifecycle()
+    val hiatusIds by viewModel.hiatusIds.collectAsStateWithLifecycle()
+    val action = hiatusSelectionAction(setOf(mangaId), hiatusIds) { onHiatus ->
+        viewModel.markHiatus(mangaId, onHiatus)
+    }
+    val actions = if (mangaId in libraryIds) listOf(action) else emptyList()
+    CompositionLocalProvider(LocalMangaMenuActions provides actions, content = content)
+}
+
+@Inject
+@ViewModelKey
+@ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
+class MangaHiatusViewModel(
+    getLibraryManga: GetLibraryManga,
+    private val readingSections: ReadingSections,
+) : ViewModel() {
+
+    val libraryIds: StateFlow<Set</* Manga */ Long>> = getLibraryManga.subscribe()
+        .map { library -> library.mapTo(HashSet()) { it.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), emptySet())
+
+    val hiatusIds: StateFlow<Set</* Manga */ Long>> = readingSections.subscribeHiatusIds()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), emptySet())
+
+    fun markHiatus(mangaId: Long, onHiatus: Boolean) {
+        readingSections.markHiatus(listOf(mangaId), onHiatus)
+    }
+}
