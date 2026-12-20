@@ -100,7 +100,7 @@ class LibraryViewModel(
     private val downloadManager: DownloadManager,
     private val downloadCache: DownloadCache,
     private val trackerManager: TrackerManager,
-    private val readingSections: ReadingSections,
+    val readingSections: ReadingSections,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
