@@ -66,6 +66,7 @@ fun LibraryTab() {
     val viewModel = metroViewModel<LibraryViewModel>()
     val settingsViewModel = metroViewModel<LibrarySettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val hiatusIds by viewModel.hiatusIds.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -98,7 +99,7 @@ fun LibraryTab() {
                 onClickSelectAll = viewModel::selectAll,
                 onClickInvertSelection = viewModel::invertSelection,
                 selectionActions = listOf(
-                    hiatusSelectionAction(state, viewModel.readingSections, onDone = viewModel::clearSelection),
+                    hiatusSelectionAction(state.selection, hiatusIds, viewModel::markHiatusSelection),
                 ),
                 onClickFilter = viewModel::showSettingsDialog,
                 onClickRefresh = { scope.launch { val _ = onClickRefresh(state.activeCategory) } },

@@ -100,7 +100,7 @@ class LibraryViewModel(
     private val downloadManager: DownloadManager,
     private val downloadCache: DownloadCache,
     private val trackerManager: TrackerManager,
-    val readingSections: ReadingSections,
+    private val readingSections: ReadingSections,
 ) : ViewModel() {
 
     private val subscriberGate = SubscriberGate()
@@ -645,6 +645,15 @@ class LibraryViewModel(
     fun clearSelection() {
         lastSelection = null
         selection.update { setOf() }
+    }
+
+    /** The entries in On hold > Hiatus, including ones the search or filters hide. */
+    val hiatusIds: StateFlow<Set</* Manga */ Long>> = readingSections.subscribeHiatusIds()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), emptySet())
+
+    fun markHiatusSelection(onHiatus: Boolean) {
+        readingSections.markHiatus(selection.value, onHiatus)
+        clearSelection()
     }
 
     fun toggleSelection(category: Category, manga: LibraryManga) {
