@@ -189,7 +189,7 @@ jobs:
               echo
               echo "### New from upstream"
               echo
-              git log --no-merges --format='- %s' "$(git merge-base "$PREVIOUS" upstream/main)..upstream/main" | head -60
+              git log -n 60 --no-merges --format='- %s' "$(git merge-base "$PREVIOUS" upstream/main)..upstream/main"
             fi
             echo
             echo "### Fork changes"
