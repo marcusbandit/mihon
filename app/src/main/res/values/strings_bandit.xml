@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bandit_section_caught_up">Caught up</string>
+    <string name="bandit_section_behind">Behind</string>
+    <string name="bandit_section_hiatus">Hiatus</string>
+</resources>
