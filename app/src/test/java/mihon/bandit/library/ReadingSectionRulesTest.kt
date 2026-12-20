@@ -100,6 +100,59 @@ class ReadingSectionRulesTest {
         )
     }
 
+    @Test
+    fun `a series the reader marks goes to hiatus whatever its source or tracker says`() {
+        val reading = libraryManga(id = 1, total = 10, read = 4, fetchedAt = now - 30.days)
+        val unstarted = libraryManga(id = 2, total = 10, read = 0, fetchedAt = now - 30.days)
+        val records = ReadingSectionRules.markHiatus(listOf(reading, unstarted), emptyMap(), onHiatus = true, now)
+
+        resolve(reading, hiatus = records[reading.id]) shouldBe ReadingSection.Hiatus
+        resolve(unstarted, hiatus = records[unstarted.id]) shouldBe ReadingSection.Hiatus
+        resolve(reading, trackerStatus = ReadingStatus.Dropped, hiatus = records[reading.id]) shouldBe
+            ReadingSection.Hiatus
+        ReadingSectionRules.reconcileHiatus(listOf(reading, unstarted), emptyMap(), records, now) shouldBe records
+    }
+
+    @Test
+    fun `a new chapter ends the reader's hiatus and moves the series to behind`() {
+        val marked = libraryManga(total = 10, read = 10, fetchedAt = now - 30.days)
+        val records = ReadingSectionRules.markHiatus(listOf(marked), emptyMap(), onHiatus = true, now)
+        val withNewChapter = marked.copy(totalChapters = 11, chapterFetchedAt = now + 1.days)
+
+        resolve(withNewChapter, hiatus = records[marked.id]) shouldBe ReadingSection.Behind
+        ReadingSectionRules.reconcileHiatus(listOf(withNewChapter), emptyMap(), records, now + 1.days)
+            .shouldBeEmpty()
+    }
+
+    @Test
+    fun `a new chapter ends the reader's hiatus even while the source still says on hiatus`() {
+        val marked = libraryManga(total = 10, read = 10, status = MangaStatus.OnHiatus, fetchedAt = now - 30.days)
+        val records = ReadingSectionRules.markHiatus(listOf(marked), emptyMap(), onHiatus = true, now)
+        val withNewChapter = marked.copy(totalChapters = 11, chapterFetchedAt = now + 1.days)
+        val later = now + 2.days
+
+        val reconciled = ReadingSectionRules.reconcileHiatus(listOf(withNewChapter), emptyMap(), records, later)
+
+        resolve(withNewChapter, hiatus = reconciled[marked.id]) shouldBe ReadingSection.Behind
+        ReadingSectionRules.reconcileHiatus(listOf(withNewChapter), emptyMap(), reconciled, later + 1.days) shouldBe
+            reconciled
+    }
+
+    @Test
+    fun `removing a series from hiatus holds even while its source says on hiatus`() {
+        val sourceOnHiatus = libraryManga(id = 1, total = 10, read = 10, status = MangaStatus.OnHiatus)
+        val marked = libraryManga(id = 2, total = 10, read = 4)
+        val onHiatus = mapOf(1L to fromReading(now - 7.days)) +
+            ReadingSectionRules.markHiatus(listOf(marked), emptyMap(), onHiatus = true, now)
+
+        val removed = ReadingSectionRules.markHiatus(listOf(sourceOnHiatus, marked), onHiatus, onHiatus = false, now)
+        val reconciled = ReadingSectionRules.reconcileHiatus(listOf(sourceOnHiatus, marked), emptyMap(), removed, now)
+
+        resolve(sourceOnHiatus, hiatus = reconciled[sourceOnHiatus.id]) shouldBe ReadingSection.CaughtUp
+        resolve(marked, hiatus = reconciled[marked.id]) shouldBe ReadingSection.Behind
+        reconciled.keys shouldBe setOf(sourceOnHiatus.id)
+    }
+
     private fun resolve(
         manga: LibraryManga,
         trackerStatus: ReadingStatus? = null,
