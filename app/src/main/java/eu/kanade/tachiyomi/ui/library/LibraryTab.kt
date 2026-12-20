@@ -34,6 +34,7 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.launch
+import mihon.bandit.library.ReadingSection
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalSearchRoute
 import mihon.core.navigation.LocalNavigator
@@ -200,7 +201,7 @@ fun LibraryTab() {
             LibrarySettingsDialog(
                 onDismissRequest = onDismissRequest,
                 viewModel = settingsViewModel,
-                category = state.activeCategory,
+                category = ReadingSection.settingsCategory(state.activeCategory, state.libraryData.categories),
             )
         }
         is LibraryViewModel.Dialog.ChangeCategory -> {
