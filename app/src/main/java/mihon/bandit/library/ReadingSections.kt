@@ -73,6 +73,16 @@ class ReadingSections(
         }
     }
 
+    /** The ids of the library entries in On hold > Hiatus, whatever the library's search and filters show. */
+    fun subscribeHiatusIds(): Flow<Set<Long>> {
+        return combine(getLibraryManga.subscribe(), subscribe()) { library, inputs ->
+            library
+                .filter { resolve(it, inputs) == ReadingSection.Hiatus }
+                .mapTo(HashSet()) { it.id }
+        }
+            .distinctUntilChanged()
+    }
+
     /** Puts the entries with [mangaIds] in Hiatus until a chapter arrives, or takes them out of it. */
     fun markHiatus(mangaIds: Collection<Long>, onHiatus: Boolean) {
         appScope.launch {
