@@ -4,6 +4,8 @@ import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.domain.track.model.toDbTrack
+import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
@@ -33,6 +35,7 @@ class ReadingSections(
     private val getLibraryManga: GetLibraryManga,
     private val getTracksPerManga: GetTracksPerManga,
     private val trackerManager: TrackerManager,
+    private val trackPreferences: TrackPreferences,
     private val hiatusStore: HiatusStore,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) {
@@ -58,11 +61,14 @@ class ReadingSections(
 
     /**
      * Records entries whose source went on hiatus, forgets the ones whose source status moved on, and ends the reader's
-     * own hiatus marks once a chapter arrives.
+     * own hiatus marks once a chapter arrives. Trackers that still say reading for a finished series read to the end
+     * are told it's completed.
      */
     suspend fun reconcile() {
         val library = getLibraryManga.await()
-        val trackerStatuses = trackerStatuses(getTracksPerManga.await())
+        val tracksPerManga = getTracksPerManga.await()
+        if (trackPreferences.autoUpdateTrack.get()) completeOnTrackers(library, tracksPerManga)
+        val trackerStatuses = trackerStatuses(tracksPerManga)
         hiatusStore.update { records ->
             ReadingSectionRules.reconcileHiatus(
                 library = library,
@@ -137,6 +143,23 @@ class ReadingSections(
         ReadingSection.OnHold -> context.stringResource(MR.strings.on_hold)
         ReadingSection.Hiatus -> context.getString(R.string.bandit_section_hiatus)
         ReadingSection.Dropped -> context.stringResource(MR.strings.dropped)
+    }
+
+    private suspend fun completeOnTrackers(library: List<LibraryManga>, tracksPerManga: Map<Long, List<Track>>) {
+        val now = Clock.System.now().toEpochMilliseconds()
+        library.forEach { manga ->
+            tracksPerManga[manga.id].orEmpty().forEach { track ->
+                val tracker = trackerManager.get(track.trackerId)
+                    ?.takeIf { it.isLoggedIn && it !is EnhancedTracker }
+                    ?: return@forEach
+                val trackerStatus = TrackerStatusNames.statusFor(tracker.getStatus(track.status))
+                if (!ReadingSectionRules.isAheadOfTracker(manga, trackerStatus)) return@forEach
+
+                val dbTrack = track.toDbTrack()
+                if (dbTrack.finished_reading_date == 0L) dbTrack.finished_reading_date = now
+                tracker.setRemoteStatus(dbTrack, tracker.getCompletionStatus())
+            }
+        }
     }
 
     /**
