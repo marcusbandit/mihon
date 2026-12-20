@@ -175,6 +175,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
     private suspend fun addMangaToQueue(categoryId: Long, updateAll: Boolean) {
         val libraryManga = getLibraryManga.await()
         val section = ReadingSection.fromCategoryId(categoryId)
+        // Only an update can find the chapter that ends a hiatus, so those entries are always checked
+        val onHiatus = readingSections.filter(libraryManga, ReadingSection.Hiatus).mapTo(HashSet()) { it.id }
 
         val listToUpdate = if (updateAll) {
             libraryManga
@@ -189,7 +191,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
             libraryManga.filter {
                 val included = includedCategories.isEmpty() || it.categories.intersect(includedCategories).isNotEmpty()
                 val excluded = it.categories.intersect(excludedCategories).isNotEmpty()
-                included && !excluded
+                included && !excluded || it.id in onHiatus
             }
         }
 
@@ -210,6 +212,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                         )
                         false
                     }
+
+                    it.id in onHiatus -> true
 
                     MANGA_NON_COMPLETED in restrictions && it.manga.status == MangaStatus.Completed -> {
                         skippedUpdates.add(it.manga to context.stringResource(MR.strings.skipped_reason_completed))
