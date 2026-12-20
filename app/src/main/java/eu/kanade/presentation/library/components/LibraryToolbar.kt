@@ -34,7 +34,6 @@ fun LibraryToolbar(
     onClickUnselectAll: () -> Unit,
     onClickSelectAll: () -> Unit,
     onClickInvertSelection: () -> Unit,
-    selectionActions: List<AppBar.AppBarAction>,
     onClickFilter: () -> Unit,
     onClickRefresh: () -> Unit,
     onClickGlobalUpdate: () -> Unit,
@@ -48,7 +47,6 @@ fun LibraryToolbar(
         onClickUnselectAll = onClickUnselectAll,
         onClickSelectAll = onClickSelectAll,
         onClickInvertSelection = onClickInvertSelection,
-        extraActions = selectionActions,
     )
     else -> LibraryRegularToolbar(
         title = title,
@@ -132,7 +130,6 @@ private fun LibrarySelectionToolbar(
     onClickUnselectAll: () -> Unit,
     onClickSelectAll: () -> Unit,
     onClickInvertSelection: () -> Unit,
-    extraActions: List<AppBar.AppBarAction>,
 ) {
     AppBar(
         titleContent = { Text(text = "$selectedCount") },
@@ -149,7 +146,7 @@ private fun LibrarySelectionToolbar(
                         icon = MaterialSymbols.Rounded.FlipToBack,
                         onClick = onClickInvertSelection,
                     ),
-                ) + extraActions,
+                ),
             )
         },
         isActionMode = true,
