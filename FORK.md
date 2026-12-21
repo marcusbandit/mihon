@@ -5,11 +5,12 @@ updates itself from this repo's releases.
 
 ## What it changes
 
-- The library opens on automatic sections built from reading status, ahead of the manual categories: Reading (Caught
-  up, Behind), Plan to read, Completed, On hold (On hold, Hiatus) and Dropped. A linked tracker's status decides the
+- The library opens on automatic sections built from reading status, ahead of the manual categories: Reading (Caught up,
+  Behind), Plan to read, Completed, On hold (On hold, Hiatus) and Dropped. A linked tracker's status decides the
   section. For a series on no tracker, your own category does when it is named like a section, such as Reading or On
-  Hold, and read progress otherwise. Those categories get no tab of their own. A finished series read to the end is Completed even while a tracker says
-  reading, and the app sets those trackers to completed when tracking updates are on.
+  Hold, and read progress otherwise. Those categories get no tab of their own. A finished series read to the end is
+  Completed even while a tracker says reading, and the app sets those trackers to completed when tracking updates are
+  on.
 - A series in Reading whose source goes on hiatus moves to On hold > Hiatus, and moves back when the source status
   changes again or a new chapter arrives. A series in Plan to read stays there.
 - Mark as on hiatus, in a series' ⋮ menu or in the library's ⋮ after long-pressing covers, puts it in Hiatus
