@@ -34,11 +34,32 @@ class ReadingSectionRulesTest {
     @Test
     fun `tracker status wins over read progress`() {
         val manga = libraryManga(total = 10, read = 3)
-        resolve(manga, trackerStatus = ReadingStatus.OnHold) shouldBe ReadingSection.OnHold
-        resolve(manga, trackerStatus = ReadingStatus.Dropped) shouldBe ReadingSection.Dropped
-        resolve(manga, trackerStatus = ReadingStatus.Completed) shouldBe ReadingSection.Completed
-        resolve(libraryManga(total = 10, read = 0), trackerStatus = ReadingStatus.Reading) shouldBe
+        resolve(manga, statedStatus = ReadingStatus.OnHold) shouldBe ReadingSection.OnHold
+        resolve(manga, statedStatus = ReadingStatus.Dropped) shouldBe ReadingSection.Dropped
+        resolve(manga, statedStatus = ReadingStatus.Completed) shouldBe ReadingSection.Completed
+        resolve(libraryManga(total = 10, read = 0), statedStatus = ReadingStatus.Reading) shouldBe
             ReadingSection.Behind
+    }
+
+    @Test
+    fun `the reader's own category places an entry on no tracker`() {
+        val unstarted = libraryManga(total = 10, read = 0, categories = listOf(OTHER, READING))
+        val onHold = libraryManga(total = 10, read = 4, categories = listOf(ON_HOLD))
+        val finished = libraryManga(total = 10, read = 10, status = MangaStatus.Completed, categories = listOf(READING))
+
+        resolve(unstarted, statedStatus = categoryStatus(unstarted)) shouldBe ReadingSection.Behind
+        resolve(onHold, statedStatus = categoryStatus(onHold)) shouldBe ReadingSection.OnHold
+        resolve(finished, statedStatus = categoryStatus(finished)) shouldBe ReadingSection.Completed
+        categoryStatus(libraryManga(total = 10, read = 4, categories = listOf(OTHER))) shouldBe null
+    }
+
+    @Test
+    fun `starting an entry in the reader's own plan to read moves it to reading`() {
+        val unstarted = libraryManga(total = 10, read = 0, categories = listOf(PLAN_TO_READ))
+        val started = libraryManga(total = 10, read = 1, categories = listOf(PLAN_TO_READ))
+
+        resolve(unstarted, statedStatus = categoryStatus(unstarted)) shouldBe ReadingSection.PlanToRead
+        resolve(started, statedStatus = categoryStatus(started)) shouldBe ReadingSection.Behind
     }
 
     @Test
@@ -46,10 +67,10 @@ class ReadingSectionRulesTest {
         val finished = libraryManga(total = 10, read = 10, status = MangaStatus.Completed)
         val ongoing = libraryManga(total = 10, read = 10, status = MangaStatus.Ongoing)
 
-        resolve(finished, trackerStatus = ReadingStatus.Reading) shouldBe ReadingSection.Completed
-        resolve(finished, trackerStatus = ReadingStatus.PlanToRead) shouldBe ReadingSection.Completed
+        resolve(finished, statedStatus = ReadingStatus.Reading) shouldBe ReadingSection.Completed
+        resolve(finished, statedStatus = ReadingStatus.PlanToRead) shouldBe ReadingSection.Completed
         ReadingSectionRules.isAheadOfTracker(finished, ReadingStatus.Reading) shouldBe true
-        resolve(ongoing, trackerStatus = ReadingStatus.Reading) shouldBe ReadingSection.CaughtUp
+        resolve(ongoing, statedStatus = ReadingStatus.Reading) shouldBe ReadingSection.CaughtUp
         ReadingSectionRules.isAheadOfTracker(ongoing, ReadingStatus.Reading) shouldBe false
     }
 
@@ -57,8 +78,8 @@ class ReadingSectionRulesTest {
     fun `a finished series keeps a tracker's deliberate on hold or drop`() {
         val finished = libraryManga(total = 10, read = 10, status = MangaStatus.Completed)
 
-        resolve(finished, trackerStatus = ReadingStatus.OnHold) shouldBe ReadingSection.OnHold
-        resolve(finished, trackerStatus = ReadingStatus.Dropped) shouldBe ReadingSection.Dropped
+        resolve(finished, statedStatus = ReadingStatus.OnHold) shouldBe ReadingSection.OnHold
+        resolve(finished, statedStatus = ReadingStatus.Dropped) shouldBe ReadingSection.Dropped
         ReadingSectionRules.isAheadOfTracker(finished, ReadingStatus.Dropped) shouldBe false
         ReadingSectionRules.isAheadOfTracker(finished, ReadingStatus.Completed) shouldBe false
     }
@@ -130,7 +151,7 @@ class ReadingSectionRulesTest {
 
         resolve(reading, hiatus = records[reading.id]) shouldBe ReadingSection.Hiatus
         resolve(unstarted, hiatus = records[unstarted.id]) shouldBe ReadingSection.Hiatus
-        resolve(reading, trackerStatus = ReadingStatus.Dropped, hiatus = records[reading.id]) shouldBe
+        resolve(reading, statedStatus = ReadingStatus.Dropped, hiatus = records[reading.id]) shouldBe
             ReadingSection.Hiatus
         ReadingSectionRules.reconcileHiatus(listOf(reading, unstarted), emptyMap(), records, now) shouldBe records
     }
@@ -177,9 +198,18 @@ class ReadingSectionRulesTest {
 
     private fun resolve(
         manga: LibraryManga,
-        trackerStatus: ReadingStatus? = null,
+        statedStatus: ReadingStatus? = null,
         hiatus: HiatusRecord? = null,
-    ) = ReadingSectionRules.resolve(manga, trackerStatus, hiatus)
+    ) = ReadingSectionRules.resolve(manga, statedStatus, hiatus)
+
+    private fun categoryStatus(manga: LibraryManga) = ReadingSectionRules.categoryStatus(
+        manga = manga,
+        categoryStatuses = mapOf(
+            READING to ReadingStatus.Reading,
+            PLAN_TO_READ to ReadingStatus.PlanToRead,
+            ON_HOLD to ReadingStatus.OnHold,
+        ),
+    )
 
     private fun fromReading(since: Instant) = HiatusRecord(since.toEpochMilliseconds(), fromReading = true)
 
@@ -189,9 +219,10 @@ class ReadingSectionRulesTest {
         read: Long,
         status: MangaStatus = MangaStatus.Ongoing,
         fetchedAt: Instant? = null,
+        categories: List<Long> = emptyList(),
     ) = LibraryManga(
         manga = Manga.create().copy(id = id, status = status),
-        categories = emptyList(),
+        categories = categories,
         totalChapters = total,
         readCount = read,
         bookmarkCount = 0,
@@ -199,4 +230,11 @@ class ReadingSectionRulesTest {
         chapterFetchedAt = fetchedAt,
         lastRead = null,
     )
+
+    private companion object {
+        const val OTHER = 1L
+        const val READING = 2L
+        const val PLAN_TO_READ = 3L
+        const val ON_HOLD = 4L
+    }
 }

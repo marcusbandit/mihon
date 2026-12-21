@@ -19,12 +19,12 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.track.interactor.GetTracksPerManga
 import tachiyomi.domain.track.model.Track
-import tachiyomi.i18n.MR
 import kotlin.time.Clock
 
 /** Places library entries in [ReadingSection]s and keeps the hiatus record in step with the library. */
@@ -34,6 +34,7 @@ class ReadingSections(
     private val context: Context,
     private val getLibraryManga: GetLibraryManga,
     private val getTracksPerManga: GetTracksPerManga,
+    private val getCategories: GetCategories,
     private val trackerManager: TrackerManager,
     private val trackPreferences: TrackPreferences,
     private val hiatusStore: HiatusStore,
@@ -42,16 +43,19 @@ class ReadingSections(
 
     data class Inputs(
         val trackerStatuses: Map</* Manga */ Long, ReadingStatus> = emptyMap(),
+        val categoryStatuses: Map</* Category */ Long, ReadingStatus> = emptyMap(),
         val hiatusRecords: Map</* Manga */ Long, HiatusRecord> = emptyMap(),
     )
 
     /**
-     * Tracker statuses and hiatus records for [group]. Collecting it also brings the hiatus records up to date in the
-     * background, for changes made since the last library update, without holding up the library's first frame.
+     * Tracker and category statuses and hiatus records for [group]. Collecting it also brings the hiatus records up to
+     * date in the background, for changes made since the last library update, without holding up the library's first
+     * frame.
      */
     fun subscribe(): Flow<Inputs> {
         return combine(
             getTracksPerManga.subscribe().map(::trackerStatuses),
+            getCategories.subscribe().map(::categoryStatuses),
             hiatusStore.changes(),
             ::Inputs,
         )
@@ -69,10 +73,14 @@ class ReadingSections(
         val tracksPerManga = getTracksPerManga.await()
         if (trackPreferences.autoUpdateTrack.get()) completeOnTrackers(library, tracksPerManga)
         val trackerStatuses = trackerStatuses(tracksPerManga)
+        val categoryStatuses = categoryStatuses(getCategories.await())
+        val statedStatuses = library
+            .mapNotNull { manga -> statedStatus(manga, trackerStatuses, categoryStatuses)?.let { manga.id to it } }
+            .toMap()
         hiatusStore.update { records ->
             ReadingSectionRules.reconcileHiatus(
                 library = library,
-                trackerStatuses = trackerStatuses,
+                statedStatuses = statedStatuses,
                 records = records,
                 now = Clock.System.now(),
             )
@@ -100,7 +108,11 @@ class ReadingSections(
     }
 
     suspend fun filter(library: List<LibraryManga>, section: ReadingSection): List<LibraryManga> {
-        val inputs = Inputs(trackerStatuses(getTracksPerManga.await()), hiatusStore.get())
+        val inputs = Inputs(
+            trackerStatuses = trackerStatuses(getTracksPerManga.await()),
+            categoryStatuses = categoryStatuses(getCategories.await()),
+            hiatusRecords = hiatusStore.get(),
+        )
         return library.filter { resolve(it, inputs) == section }
     }
 
@@ -130,19 +142,46 @@ class ReadingSections(
     private fun resolve(manga: LibraryManga, inputs: Inputs): ReadingSection {
         return ReadingSectionRules.resolve(
             manga = manga,
-            trackerStatus = inputs.trackerStatuses[manga.id],
+            statedStatus = statedStatus(manga, inputs.trackerStatuses, inputs.categoryStatuses),
             hiatus = inputs.hiatusRecords[manga.id],
         )
+    }
+
+    /** [categories] without the ones named like a reading status, whose entries the sections already show. */
+    fun withoutStatusCategories(categories: List<Category>): List<Category> {
+        val statusCategoryIds = categoryStatuses(categories).keys
+        return categories.filterNot { it.id in statusCategoryIds }
     }
 
     private fun label(section: ReadingSection): String = when (section) {
         ReadingSection.CaughtUp -> context.getString(R.string.bandit_section_caught_up)
         ReadingSection.Behind -> context.getString(R.string.bandit_section_behind)
-        ReadingSection.PlanToRead -> context.stringResource(MR.strings.plan_to_read)
-        ReadingSection.Completed -> context.stringResource(MR.strings.completed)
-        ReadingSection.OnHold -> context.stringResource(MR.strings.on_hold)
         ReadingSection.Hiatus -> context.getString(R.string.bandit_section_hiatus)
-        ReadingSection.Dropped -> context.stringResource(MR.strings.dropped)
+        ReadingSection.PlanToRead,
+        ReadingSection.Completed,
+        ReadingSection.OnHold,
+        ReadingSection.Dropped,
+        -> context.stringResource(section.status.label)
+    }
+
+    /** A linked tracker decides, and the reader's own category only speaks for entries on no tracker. */
+    private fun statedStatus(
+        manga: LibraryManga,
+        trackerStatuses: Map<Long, ReadingStatus>,
+        categoryStatuses: Map<Long, ReadingStatus>,
+    ): ReadingStatus? {
+        return trackerStatuses[manga.id] ?: ReadingSectionRules.categoryStatus(manga, categoryStatuses)
+    }
+
+    /** The categories named like a reading status, such as the reader's own Reading or On Hold. */
+    private fun categoryStatuses(categories: List<Category>): Map<Long, ReadingStatus> {
+        val statusesByLabel = ReadingStatus.entries.associateBy { context.stringResource(it.label).lowercase() }
+        return categories
+            .filterNot { it.isSystemCategory }
+            .mapNotNull { category ->
+                statusesByLabel[category.name.trim().lowercase()]?.let { category.id to it }
+            }
+            .toMap()
     }
 
     private suspend fun completeOnTrackers(library: List<LibraryManga>, tracksPerManga: Map<Long, List<Track>>) {
