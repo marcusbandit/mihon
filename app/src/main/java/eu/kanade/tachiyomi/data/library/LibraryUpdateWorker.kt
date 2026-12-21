@@ -44,6 +44,7 @@ import kotlinx.datetime.toLocalDateTime
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.app.di.appGraph
+import mihon.bandit.hidden.HiddenManga
 import mihon.bandit.library.ReadingSection
 import mihon.bandit.library.ReadingSections
 import mihon.core.metro.metroGraph
@@ -107,6 +108,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
     @Inject private lateinit var notifier: LibraryUpdateNotifier
 
     @Inject private lateinit var readingSections: ReadingSections
+
+    @Inject private lateinit var hiddenManga: HiddenManga
 
     private var mangaToUpdate: List<LibraryManga> = mutableListOf()
 
@@ -300,6 +303,10 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                                         val newChapters = updateManga(manga, updateDetails, fetchWindow)
                                             .sortedByDescending { it.sourceOrder }
 
+                                        // Hidden series get their chapters without a word: no download, badge or
+                                        // notification
+                                        if (hiddenManga.isHidden(manga)) return@withUpdateNotification
+
                                         if (newChapters.isNotEmpty()) {
                                             val chaptersToDownload = filterChaptersForDownload.await(manga, newChapters)
 
@@ -327,7 +334,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                                             )
                                             else -> e.message
                                         }
-                                        failedUpdates.add(manga to errorMessage)
+                                        if (!hiddenManga.isHidden(manga)) failedUpdates.add(manga to errorMessage)
                                     }
                                 }
                             }
@@ -394,7 +401,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
     ) = coroutineScope {
         ensureActive()
 
-        updatingManga.add(manga)
+        if (!hiddenManga.isHidden(manga)) updatingManga.add(manga)
         notifier.showProgressNotification(
             updatingManga,
             completed.load(),
