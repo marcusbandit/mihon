@@ -181,10 +181,13 @@ class LibraryViewModel(
         .combine(readingSections.subscribe()) { data, sectionInputs ->
             val sections = readingSections.group(data.favorites, sectionInputs, data.categories)
             val ownCategories = readingSections.withoutStatusCategories(data.categories)
-            val shownFavorites = data.favorites.filterNot { it.id in sectionInputs.hiddenIds }
+            val (hiddenFavorites, shownFavorites) = data.favorites.partition { it.id in sectionInputs.hiddenIds }
+            // An empty default category would give away that its entries are hidden
+            val showSystemCategory = data.showSystemCategory &&
+                (hiddenFavorites.none(::isUncategorized) || shownFavorites.any(::isUncategorized))
             Library(
                 data = data,
-                groupedFavorites = (sections + shownFavorites.applyGrouping(ownCategories, data.showSystemCategory))
+                groupedFavorites = (sections + shownFavorites.applyGrouping(ownCategories, showSystemCategory))
                     .applySort(data.favoritesById, data.tracksMap, data.loggedInTrackerIds),
             )
         }
@@ -292,6 +295,8 @@ class LibraryViewModel(
                 filterFnTracking(it)
         }
     }
+
+    private fun isUncategorized(item: LibraryItem): Boolean = 0L in item.libraryManga.categories
 
     private fun List<LibraryItem>.applyGrouping(
         categories: List<Category>,
