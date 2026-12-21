@@ -24,7 +24,13 @@ import kotlin.time.Duration.Companion.seconds
 /** Entries the fork adds to the end of the manga screen's overflow menu. */
 val LocalMangaMenuActions = compositionLocalOf { emptyList<AppBar.AppBarAction>() }
 
-/** Gives the manga screen in [content] a hiatus entry in its overflow menu while the manga is in the library. */
+/** Whether the manga on the manga screen is in Hiatus, which its status line then shows over the source's status. */
+val LocalMangaOnHiatus = compositionLocalOf { false }
+
+/**
+ * Gives the manga screen in [content] a hiatus entry in its overflow menu while the manga is in the library, and tells
+ * it whether the manga is in Hiatus.
+ */
 @Composable
 fun MangaHiatusMenu(mangaId: Long, content: @Composable () -> Unit) {
     val viewModel = metroViewModel<MangaHiatusViewModel>()
@@ -34,7 +40,11 @@ fun MangaHiatusMenu(mangaId: Long, content: @Composable () -> Unit) {
         viewModel.markHiatus(mangaId, onHiatus)
     }
     val actions = if (mangaId in libraryIds) listOf(action) else emptyList()
-    CompositionLocalProvider(LocalMangaMenuActions provides actions, content = content)
+    CompositionLocalProvider(
+        LocalMangaMenuActions provides actions,
+        LocalMangaOnHiatus provides (mangaId in hiatusIds),
+        content = content,
+    )
 }
 
 @Inject

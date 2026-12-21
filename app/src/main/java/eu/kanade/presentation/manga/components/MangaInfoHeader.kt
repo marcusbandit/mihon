@@ -77,6 +77,7 @@ import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import mihon.app.di.appGraph
+import mihon.bandit.library.LocalMangaOnHiatus
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.AttachMoney
 import mihon.icons.materialsymbols.rounded.Block
@@ -519,12 +520,15 @@ private fun ColumnScope.MangaContentInfo(
 
     Spacer(modifier = Modifier.height(2.dp))
 
+    val onHiatus = LocalMangaOnHiatus.current
+    val shownStatus = if (onHiatus) MangaStatus.OnHiatus else status
+    val statusColor = if (onHiatus) MaterialTheme.colorScheme.primary else LocalContentColor.current
     Row(
         modifier = Modifier.secondaryItemAlpha(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = when (status) {
+            imageVector = when (shownStatus) {
                 MangaStatus.Ongoing -> MaterialSymbols.Rounded.Schedule
                 MangaStatus.Completed -> MaterialSymbols.Rounded.DoneAll
                 MangaStatus.Licensed -> MaterialSymbols.Rounded.AttachMoney
@@ -539,10 +543,11 @@ private fun ColumnScope.MangaContentInfo(
             modifier = Modifier
                 .padding(end = 4.dp)
                 .size(16.dp),
+            tint = statusColor,
         )
         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
             Text(
-                text = when (status) {
+                text = when (shownStatus) {
                     MangaStatus.Ongoing -> stringResource(MR.strings.ongoing)
                     MangaStatus.Completed -> stringResource(MR.strings.completed)
                     MangaStatus.Licensed -> stringResource(MR.strings.licensed)
@@ -553,6 +558,7 @@ private fun ColumnScope.MangaContentInfo(
                     MangaStatus.Upcoming -> stringResource(MR.strings.upcoming)
                     else -> stringResource(MR.strings.unknown)
                 },
+                color = statusColor,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
             )
