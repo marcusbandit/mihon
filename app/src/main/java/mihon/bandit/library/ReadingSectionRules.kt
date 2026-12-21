@@ -34,15 +34,25 @@ object ReadingSectionRules {
     }
 
     /**
-     * The entry's status: a linked tracker's wins over read progress, except that a finished series read to the end is
-     * completed even while its tracker still says reading.
+     * The entry's status: [statedStatus], from a linked tracker or else the reader's own category, wins over read
+     * progress, except that a finished series read to the end is completed even while it still says reading.
      */
-    fun status(manga: LibraryManga, trackerStatus: ReadingStatus?): ReadingStatus {
-        return if (trackerStatus == null || isAheadOfTracker(manga, trackerStatus)) {
+    fun status(manga: LibraryManga, statedStatus: ReadingStatus?): ReadingStatus {
+        return if (statedStatus == null || isAheadOfTracker(manga, statedStatus)) {
             progressStatus(manga)
         } else {
-            trackerStatus
+            statedStatus
         }
+    }
+
+    /**
+     * The status the reader gave [manga] by putting it in a category named like one, with [categoryStatuses] by
+     * category id. Starting a series outgrows Plan to read, as no tracker is there to move it on.
+     */
+    fun categoryStatus(manga: LibraryManga, categoryStatuses: Map<Long, ReadingStatus>): ReadingStatus? {
+        return manga.categories
+            .firstNotNullOfOrNull { categoryStatuses[it] }
+            ?.takeUnless { it == ReadingStatus.PlanToRead && manga.hasStarted }
     }
 
     /** Whether [manga] is completed while its tracker, at [trackerStatus], still says it isn't. */
@@ -51,12 +61,12 @@ object ReadingSectionRules {
     }
 
     /**
-     * @param trackerStatus the status of a linked tracker, which wins over read progress as [status] describes.
+     * @param statedStatus the status of a linked tracker or the reader's own category, used as [status] describes.
      * @param hiatus the entry's hiatus record, or null if none has been made yet.
      */
-    fun resolve(manga: LibraryManga, trackerStatus: ReadingStatus?, hiatus: HiatusRecord?): ReadingSection {
+    fun resolve(manga: LibraryManga, statedStatus: ReadingStatus?, hiatus: HiatusRecord?): ReadingSection {
         if (hiatus?.manual == true && !hasChapterSince(manga, hiatus)) return ReadingSection.Hiatus
-        return when (status(manga, trackerStatus)) {
+        return when (status(manga, statedStatus)) {
             ReadingStatus.Reading -> when {
                 isPausedForHiatus(manga, hiatus) -> ReadingSection.Hiatus
                 manga.unreadCount > 0L -> ReadingSection.Behind
@@ -76,7 +86,7 @@ object ReadingSectionRules {
      */
     fun reconcileHiatus(
         library: List<LibraryManga>,
-        trackerStatuses: Map<Long, ReadingStatus>,
+        statedStatuses: Map<Long, ReadingStatus>,
         records: Map<Long, HiatusRecord>,
         now: Instant,
     ): Map<Long, HiatusRecord> {
@@ -91,7 +101,7 @@ object ReadingSectionRules {
                     !sourceOnHiatus -> null
                     record != null && !record.manual -> record
                     else -> {
-                        val status = status(manga, trackerStatuses[manga.id])
+                        val status = status(manga, statedStatuses[manga.id])
                         HiatusRecord(now.toEpochMilliseconds(), fromReading = status == ReadingStatus.Reading)
                     }
                 }
