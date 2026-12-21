@@ -74,6 +74,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.bandit.hidden.HiddenManga
 import mihon.core.metro.AppCoroutineScope
 import mihon.data.cache.ChapterCache
 import tachiyomi.core.common.preference.toggle
@@ -121,6 +122,7 @@ class ReaderViewModel(
     private val updateChapter: UpdateChapter,
     private val setMangaViewerFlags: SetMangaViewerFlags,
     private val getIncognitoState: GetIncognitoState,
+    private val hiddenManga: HiddenManga,
     private val libraryPreferences: LibraryPreferences,
     private val coverManager: LocalCoverManager,
     private val updateManga: UpdateManga,
@@ -299,6 +301,9 @@ class ReaderViewModel(
     }
 
     private var incognitoMode: Boolean = false
+
+    // A hidden series is always read as in incognito mode, except that its progress is saved
+    private var isHidden: Boolean = false
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileReading.get()
 
     init {
@@ -351,7 +356,8 @@ class ReaderViewModel(
             try {
                 val manga = getManga.await(mangaId) ?: error("Requested manga of id $mangaId not found")
                 val source = sourceManager.getOrStub(manga.source)
-                incognitoMode = getIncognitoState.await(manga.source)
+                isHidden = hiddenManga.isHidden(manga)
+                incognitoMode = isHidden || getIncognitoState.await(manga.source)
                 mutableState.update { it.copy(manga = manga, source = source) }
                 if (chapterId == -1L) chapterId = initialChapterId
 
@@ -657,7 +663,7 @@ class ReaderViewModel(
         readerChapter.requestedPage = pageIndex
         chapterPageIndex = pageIndex
 
-        if (incognitoMode || page.status is Page.State.Error) return
+        if ((incognitoMode && !isHidden) || page.status is Page.State.Error) return
 
         val read = readerChapter.chapter.read || readerChapter.pages?.lastIndex == pageIndex
         // A page change in another chapter would replace that chapter's pending save

@@ -2,6 +2,7 @@ package mihon.domain.upcoming.interactor
 
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.flow.Flow
+import mihon.bandit.hidden.HiddenManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaStatus
 import tachiyomi.domain.manga.repository.MangaRepository
@@ -9,6 +10,7 @@ import tachiyomi.domain.manga.repository.MangaRepository
 @Inject
 class GetUpcomingManga(
     private val mangaRepository: MangaRepository,
+    private val hiddenManga: HiddenManga,
 ) {
 
     private val includedStatuses = setOf(
@@ -20,10 +22,11 @@ class GetUpcomingManga(
         excludedCategories: List<Long>,
         includedCategories: List<Long>,
     ): Flow<List<Manga>> {
-        return mangaRepository.getUpcomingManga(
+        val upcoming = mangaRepository.getUpcomingManga(
             includedStatuses,
             excludedCategories = excludedCategories,
             includedCategories = includedCategories,
         )
+        return hiddenManga.conceal(upcoming) { it.id }
     }
 }
