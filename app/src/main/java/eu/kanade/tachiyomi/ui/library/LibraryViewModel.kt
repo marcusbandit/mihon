@@ -180,9 +180,10 @@ class LibraryViewModel(
         .distinctUntilChanged()
         .combine(readingSections.subscribe()) { data, sectionInputs ->
             val sections = readingSections.group(data.favorites, sectionInputs, data.categories)
+            val ownCategories = readingSections.withoutStatusCategories(data.categories)
             Library(
                 data = data,
-                groupedFavorites = (sections + data.favorites.applyGrouping(data.categories, data.showSystemCategory))
+                groupedFavorites = (sections + data.favorites.applyGrouping(ownCategories, data.showSystemCategory))
                     .applySort(data.favoritesById, data.tracksMap, data.loggedInTrackerIds),
             )
         }
