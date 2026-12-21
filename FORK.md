@@ -16,14 +16,19 @@ updates itself from this repo's releases.
 - Mark as on hiatus, in a series' ⋮ menu or in the library's ⋮ after long-pressing covers, puts it in Hiatus
   whatever the source says. It leaves when a new chapter arrives. While it is there, its page says On hiatus in the
   status line. Every library update checks Hiatus entries, whatever the restrictions and category settings say.
+- Incognito mode shows one more section, Hidden. Series added to the library in incognito mode go there, and Hide and
+  Unhide, in a series' ⋮ menu or after long-pressing covers in incognito mode, move existing ones. A hidden series is in
+  no other section or category. Outside incognito mode it's also missing from search, Updates, History, Upcoming and the
+  migration list, and it never shows in the widget or in library update notifications. Reading it saves its progress,
+  but not its history, and doesn't update trackers. Its new chapters aren't downloaded automatically.
 - Library updates run every 12 hours on any unmetered network by default, and skip only finished series. The toolbar's
   Update all action updates every entry, whatever the restrictions say.
 
 ## Keeping it in sync
 
-The fork is a short stack of commits on top of upstream `main`. New code lives under `app/src/main/java/mihon/bandit/`
-and the fork's resources, and upstream files carry only small hooks into it. Keep it that way: each new feature as
-its own commits, touching as few upstream lines as it can.
+The fork is a short stack of commits on top of upstream `main`. New code lives under `mihon/bandit/` in `app` and
+`domain` and in the fork's resources, and upstream files carry only small hooks into it. Keep it that way: each new
+feature as its own commits, touching as few upstream lines as it can.
 
 `.github/workflows/bandit-sync.yml` runs every Monday, on demand and on every push to `main`. It rebases the fork onto
 upstream `main` and force pushes the result. A clean rebase is built, signed and published as a release tagged
@@ -55,5 +60,8 @@ somewhere safe outside the repo; GitHub can't hand a secret back.
   login. Pick Mihon Bandit.
 - Release builds keep upstream's version code, since upstream's data migrations are keyed on it, and only the
   version name carries the fork's release number. Android installs an update with an equal version code.
+- Outside incognito mode, a hidden series still says it's in the library when you find it in its source, counts in
+  Statistics, can turn up as a duplicate when you add a similar title, and shows in the download queue and its
+  notifications while one of its chapters downloads.
 - The fork's strings live in `app/src/main/res/values/strings_bandit.xml` rather than the i18n module, and its
   changes are listed here and in release notes rather than in `CHANGELOG.md`, so rebases don't conflict there.

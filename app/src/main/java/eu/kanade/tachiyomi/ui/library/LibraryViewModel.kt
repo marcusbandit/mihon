@@ -181,9 +181,10 @@ class LibraryViewModel(
         .combine(readingSections.subscribe()) { data, sectionInputs ->
             val sections = readingSections.group(data.favorites, sectionInputs, data.categories)
             val ownCategories = readingSections.withoutStatusCategories(data.categories)
+            val shownFavorites = data.favorites.filterNot { it.id in sectionInputs.hiddenIds }
             Library(
                 data = data,
-                groupedFavorites = (sections + data.favorites.applyGrouping(ownCategories, data.showSystemCategory))
+                groupedFavorites = (sections + shownFavorites.applyGrouping(ownCategories, data.showSystemCategory))
                     .applySort(data.favoritesById, data.tracksMap, data.loggedInTrackerIds),
             )
         }

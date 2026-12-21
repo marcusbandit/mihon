@@ -64,6 +64,7 @@ import mihon.icons.materialsymbols.rounded.HourglassEmpty
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.RemoveDone
 import mihon.icons.materialsymbols.rounded.SwapCalls
+import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.time.Duration.Companion.seconds
@@ -241,6 +242,7 @@ fun LibraryBottomActionMenu(
     onMigrateClicked: () -> Unit,
     modifier: Modifier = Modifier,
     hiatusAction: AppBar.OverflowAction? = null,
+    hideAction: AppBar.OverflowAction? = null,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -254,7 +256,7 @@ fun LibraryBottomActionMenu(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             val haptic = LocalHapticFeedback.current
-            val confirm = remember { mutableStateListOf(false, false, false, false, false, false, false) }
+            val confirm = remember { mutableStateListOf(false, false, false, false, false, false, false, false) }
             var resetJob by remember { mutableStateOf<Job?>(null) }
             val onLongClickItem: (Int) -> Unit = { toConfirmIndex ->
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -336,6 +338,15 @@ fun LibraryBottomActionMenu(
                             onClick = hiatusAction.onClick,
                         )
                     }
+                    if (hideAction != null) {
+                        Button(
+                            title = hideAction.title,
+                            icon = MaterialSymbols.RoundedFilled.VisibilityOff,
+                            toConfirm = confirm[7],
+                            onLongClick = { onLongClickItem(7) },
+                            onClick = hideAction.onClick,
+                        )
+                    }
                 } else {
                     var overflowMenuOpen by remember { mutableStateOf(false) }
                     Button(
@@ -364,6 +375,15 @@ fun LibraryBottomActionMenu(
                                     onClick = {
                                         overflowMenuOpen = false
                                         hiatusAction.onClick()
+                                    },
+                                )
+                            }
+                            if (hideAction != null) {
+                                DropdownMenuItem(
+                                    text = { Text(hideAction.title) },
+                                    onClick = {
+                                        overflowMenuOpen = false
+                                        hideAction.onClick()
                                     },
                                 )
                             }
