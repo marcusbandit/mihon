@@ -17,7 +17,7 @@ enum class ReadingStatus(val label: StringResource) {
  * A library section shown ahead of the manual categories, in this order. Each one is a virtual category with a
  * negative id that the database never holds, so the pager, sorting and selection treat it like any category.
  */
-enum class ReadingSection(val categoryId: Long, val status: ReadingStatus) {
+enum class ReadingSection(val categoryId: Long, val status: ReadingStatus?) {
     CaughtUp(-101L, ReadingStatus.Reading),
     Behind(-102L, ReadingStatus.Reading),
     PlanToRead(-103L, ReadingStatus.PlanToRead),
@@ -25,6 +25,9 @@ enum class ReadingSection(val categoryId: Long, val status: ReadingStatus) {
     OnHold(-105L, ReadingStatus.OnHold),
     Hiatus(-106L, ReadingStatus.OnHold),
     Dropped(-107L, ReadingStatus.Dropped),
+
+    /** Series in no other section or category. Unlike the rest, it only shows in incognito mode. */
+    Hidden(-108L, null),
     ;
 
     companion object {

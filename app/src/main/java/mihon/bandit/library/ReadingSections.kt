@@ -14,9 +14,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import mihon.bandit.hidden.HiddenManga
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.interactor.GetCategories
@@ -38,6 +40,7 @@ class ReadingSections(
     private val trackerManager: TrackerManager,
     private val trackPreferences: TrackPreferences,
     private val hiatusStore: HiatusStore,
+    private val hiddenManga: HiddenManga,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) {
 
@@ -45,18 +48,22 @@ class ReadingSections(
         val trackerStatuses: Map</* Manga */ Long, ReadingStatus> = emptyMap(),
         val categoryStatuses: Map</* Category */ Long, ReadingStatus> = emptyMap(),
         val hiatusRecords: Map</* Manga */ Long, HiatusRecord> = emptyMap(),
+        val hiddenIds: Set</* Manga */ Long> = emptySet(),
+        val showHidden: Boolean = false,
     )
 
     /**
-     * Tracker and category statuses and hiatus records for [group]. Collecting it also brings the hiatus records up to
-     * date in the background, for changes made since the last library update, without holding up the library's first
-     * frame.
+     * Tracker and category statuses, hiatus records and hidden series for [group]. Collecting it also brings the
+     * hiatus records up to date in the background, for changes made since the last library update, without holding up
+     * the library's first frame.
      */
     fun subscribe(): Flow<Inputs> {
         return combine(
             getTracksPerManga.subscribe().map(::trackerStatuses),
             getCategories.subscribe().map(::categoryStatuses),
             hiatusStore.changes(),
+            hiddenManga.ids,
+            hiddenManga.incognito,
             ::Inputs,
         )
             .onStart { appScope.launch { reconcile() } }
@@ -66,12 +73,14 @@ class ReadingSections(
     /**
      * Records entries whose source went on hiatus, forgets the ones whose source status moved on, and ends the reader's
      * own hiatus marks once a chapter arrives. Trackers that still say reading for a finished series read to the end
-     * are told it's completed.
+     * are told it's completed, unless it's hidden.
      */
     suspend fun reconcile() {
         val library = getLibraryManga.await()
         val tracksPerManga = getTracksPerManga.await()
-        if (trackPreferences.autoUpdateTrack.get()) completeOnTrackers(library, tracksPerManga)
+        if (trackPreferences.autoUpdateTrack.get()) {
+            completeOnTrackers(library.filterNot { hiddenManga.isHidden(it.manga) }, tracksPerManga)
+        }
         val trackerStatuses = trackerStatuses(tracksPerManga)
         val categoryStatuses = categoryStatuses(getCategories.await())
         val statedStatuses = library
@@ -91,7 +100,7 @@ class ReadingSections(
     fun subscribeHiatusIds(): Flow<Set<Long>> {
         return combine(getLibraryManga.subscribe(), subscribe()) { library, inputs ->
             library
-                .filter { resolve(it, inputs) == ReadingSection.Hiatus }
+                .filter { resolveShown(it, inputs) == ReadingSection.Hiatus }
                 .mapTo(HashSet()) { it.id }
         }
             .distinctUntilChanged()
@@ -112,6 +121,7 @@ class ReadingSections(
             trackerStatuses = trackerStatuses(getTracksPerManga.await()),
             categoryStatuses = categoryStatuses(getCategories.await()),
             hiatusRecords = hiatusStore.get(),
+            hiddenIds = hiddenManga.ids.first(),
         )
         return library.filter { resolve(it, inputs) == section }
     }
@@ -119,6 +129,7 @@ class ReadingSections(
     /**
      * Groups [items] by section as virtual categories, ahead of the manual ones. Every section shows even when empty,
      * since the library addresses its pages by index and a section coming and going would move the reader elsewhere.
+     * Only Hidden comes and goes, with incognito mode.
      */
     fun group(
         items: List<LibraryItem>,
@@ -128,6 +139,7 @@ class ReadingSections(
         val itemsBySection = items.groupBy({ resolve(it.libraryManga, inputs) }, { it.id })
         val flags = categories.find { it.isSystemCategory }?.flags ?: 0L
         return ReadingSection.entries
+            .filter { it != ReadingSection.Hidden || inputs.showHidden }
             .associate { section ->
                 val category = Category(
                     id = section.categoryId,
@@ -140,6 +152,11 @@ class ReadingSections(
     }
 
     private fun resolve(manga: LibraryManga, inputs: Inputs): ReadingSection {
+        return if (manga.id in inputs.hiddenIds) ReadingSection.Hidden else resolveShown(manga, inputs)
+    }
+
+    /** The section [manga] is in when it isn't hidden. */
+    private fun resolveShown(manga: LibraryManga, inputs: Inputs): ReadingSection {
         return ReadingSectionRules.resolve(
             manga = manga,
             statedStatus = statedStatus(manga, inputs.trackerStatuses, inputs.categoryStatuses),
@@ -157,11 +174,11 @@ class ReadingSections(
         ReadingSection.CaughtUp -> context.getString(R.string.bandit_section_caught_up)
         ReadingSection.Behind -> context.getString(R.string.bandit_section_behind)
         ReadingSection.Hiatus -> context.getString(R.string.bandit_section_hiatus)
-        ReadingSection.PlanToRead,
-        ReadingSection.Completed,
-        ReadingSection.OnHold,
-        ReadingSection.Dropped,
-        -> context.stringResource(section.status.label)
+        ReadingSection.PlanToRead -> context.stringResource(ReadingStatus.PlanToRead.label)
+        ReadingSection.Completed -> context.stringResource(ReadingStatus.Completed.label)
+        ReadingSection.OnHold -> context.stringResource(ReadingStatus.OnHold.label)
+        ReadingSection.Dropped -> context.stringResource(ReadingStatus.Dropped.label)
+        ReadingSection.Hidden -> context.getString(R.string.bandit_section_hidden)
     }
 
     /** A linked tracker decides, and the reader's own category only speaks for entries on no tracker. */
