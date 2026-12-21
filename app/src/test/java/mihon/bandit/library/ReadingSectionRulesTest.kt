@@ -131,7 +131,7 @@ class ReadingSectionRulesTest {
 
         val result = ReadingSectionRules.reconcileHiatus(
             library = listOf(reading, known, onHoldOnTracker, ongoing),
-            trackerStatuses = mapOf(3L to ReadingStatus.OnHold),
+            statedStatuses = mapOf(3L to ReadingStatus.OnHold),
             records = mapOf(2L to fromReading(earlier), 4L to fromReading(earlier), 99L to fromReading(earlier)),
             now = now,
         )
