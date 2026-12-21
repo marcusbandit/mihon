@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import logcat.LogPriority
+import mihon.bandit.hidden.HiddenManga
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
@@ -63,6 +64,7 @@ class HistoryViewModel(
     private val getCategories: GetCategories,
     private val getDuplicateLibraryManga: GetDuplicateLibraryManga,
     private val getHistory: GetHistory,
+    private val hiddenManga: HiddenManga,
     private val getManga: GetManga,
     private val getNextChapters: GetNextChapters,
     private val libraryPreferences: LibraryPreferences,
@@ -120,6 +122,7 @@ class HistoryViewModel(
 
     suspend fun getNextChapter(): Chapter? {
         return getNextChapters.await(onlyUnread = false).firstOrNull()
+            ?.takeUnless { hiddenManga.isConcealed(it.mangaId) }
     }
 
     fun getNextChapterForManga(mangaId: Long, chapterId: Long) {

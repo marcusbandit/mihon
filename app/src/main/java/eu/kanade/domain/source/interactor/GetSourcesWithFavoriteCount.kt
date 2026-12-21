@@ -4,6 +4,7 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.domain.source.service.SourcePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import mihon.bandit.hidden.HiddenManga
 import tachiyomi.core.common.util.lang.compareToWithCollator
 import tachiyomi.domain.source.model.Source
 import tachiyomi.domain.source.repository.SourceRepository
@@ -14,6 +15,7 @@ import java.util.Collections
 class GetSourcesWithFavoriteCount(
     private val repository: SourceRepository,
     private val preferences: SourcePreferences,
+    private val hiddenManga: HiddenManga,
 ) {
 
     fun subscribe(): Flow<List<Pair<Source, Long>>> {
@@ -21,8 +23,11 @@ class GetSourcesWithFavoriteCount(
             preferences.migrationSortingDirection.changes(),
             preferences.migrationSortingMode.changes(),
             repository.getSourcesWithFavoriteCount(),
-        ) { direction, mode, list ->
+            hiddenManga.concealed,
+        ) { direction, mode, list, concealed ->
             list
+                .map { (source, count) -> source to count - concealed.count { it.favorite && it.source == source.id } }
+                .filter { (_, count) -> count > 0 }
                 .filterNot { it.first.isLocal() }
                 .sortedWith(sortFn(direction, mode))
         }
