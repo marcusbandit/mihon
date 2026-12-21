@@ -1,14 +1,16 @@
 package mihon.bandit.library
 
+import dev.icerock.moko.resources.StringResource
 import tachiyomi.domain.category.model.Category
+import tachiyomi.i18n.MR
 
-/** Where a library entry stands for the reader, from its tracker status or else its read progress. */
-enum class ReadingStatus {
-    Reading,
-    PlanToRead,
-    Completed,
-    OnHold,
-    Dropped,
+/** Where a library entry stands for the reader, from its tracker, its own category or its read progress. */
+enum class ReadingStatus(val label: StringResource) {
+    Reading(MR.strings.reading),
+    PlanToRead(MR.strings.plan_to_read),
+    Completed(MR.strings.completed),
+    OnHold(MR.strings.on_hold),
+    Dropped(MR.strings.dropped),
 }
 
 /**

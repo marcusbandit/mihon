@@ -12,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.category.visualName
 import tachiyomi.domain.category.model.Category
-import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.TabText
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -40,12 +39,14 @@ internal fun ReadingSectionTabs(
         ) {
             groups.forEachIndexed { index, group ->
                 val counts = group.pages.map { getItemCountForCategory(categories[it]) }
+                val title = group.status?.let { stringResource(it.label) }
+                    ?: categories[group.pages.first()].visualName
                 Tab(
                     selected = index == currentGroupIndex,
                     onClick = { onTabItemClick(group.pages.first()) },
                     text = {
                         TabText(
-                            text = group.status?.let { statusLabel(it) } ?: categories[group.pages.first()].visualName,
+                            text = title,
                             badgeCount = if (counts.any { it == null }) null else counts.sumOf { it ?: 0 },
                         )
                     },
@@ -91,13 +92,4 @@ private fun groupPages(categories: List<Category>): List<PageGroup> {
         }
     }
     return groups
-}
-
-@Composable
-private fun statusLabel(status: ReadingStatus): String = when (status) {
-    ReadingStatus.Reading -> stringResource(MR.strings.reading)
-    ReadingStatus.PlanToRead -> stringResource(MR.strings.plan_to_read)
-    ReadingStatus.Completed -> stringResource(MR.strings.completed)
-    ReadingStatus.OnHold -> stringResource(MR.strings.on_hold)
-    ReadingStatus.Dropped -> stringResource(MR.strings.dropped)
 }
