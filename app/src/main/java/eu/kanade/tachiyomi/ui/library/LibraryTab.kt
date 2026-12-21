@@ -34,6 +34,7 @@ import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.launch
+import mihon.bandit.hidden.hideSelectionAction
 import mihon.bandit.library.ReadingSection
 import mihon.bandit.library.hiatusSelectionAction
 import mihon.core.navigation.CategoryRoute
@@ -134,6 +135,7 @@ fun LibraryTab() {
                     navigator.push(MigrationConfigRoute(selection.toList()))
                 },
                 hiatusAction = hiatusSelectionAction(state.selection, hiatusIds, viewModel::markHiatusSelection),
+                hideAction = hideSelectionAction(state.selection, onDone = viewModel::clearSelection),
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },

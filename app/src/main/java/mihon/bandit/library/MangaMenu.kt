@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import mihon.bandit.hidden.hideSelectionAction
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import kotlin.time.Duration.Companion.seconds
 
@@ -28,18 +29,19 @@ val LocalMangaMenuActions = compositionLocalOf { emptyList<AppBar.AppBarAction>(
 val LocalMangaOnHiatus = compositionLocalOf { false }
 
 /**
- * Gives the manga screen in [content] a hiatus entry in its overflow menu while the manga is in the library, and tells
- * it whether the manga is in Hiatus.
+ * Gives the manga screen in [content] the fork's entries in its overflow menu while the manga is in the library, and
+ * tells it whether the manga is in Hiatus.
  */
 @Composable
-fun MangaHiatusMenu(mangaId: Long, content: @Composable () -> Unit) {
-    val viewModel = metroViewModel<MangaHiatusViewModel>()
+fun MangaMenu(mangaId: Long, content: @Composable () -> Unit) {
+    val viewModel = metroViewModel<MangaMenuViewModel>()
     val libraryIds by viewModel.libraryIds.collectAsStateWithLifecycle()
     val hiatusIds by viewModel.hiatusIds.collectAsStateWithLifecycle()
-    val action = hiatusSelectionAction(setOf(mangaId), hiatusIds) { onHiatus ->
+    val hideAction = hideSelectionAction(setOf(mangaId))
+    val hiatusAction = hiatusSelectionAction(setOf(mangaId), hiatusIds) { onHiatus ->
         viewModel.markHiatus(mangaId, onHiatus)
     }
-    val actions = if (mangaId in libraryIds) listOf(action) else emptyList()
+    val actions = if (mangaId in libraryIds) listOfNotNull(hiatusAction, hideAction) else emptyList()
     CompositionLocalProvider(
         LocalMangaMenuActions provides actions,
         LocalMangaOnHiatus provides (mangaId in hiatusIds),
@@ -50,7 +52,7 @@ fun MangaHiatusMenu(mangaId: Long, content: @Composable () -> Unit) {
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
-class MangaHiatusViewModel(
+class MangaMenuViewModel(
     getLibraryManga: GetLibraryManga,
     private val readingSections: ReadingSections,
 ) : ViewModel() {
