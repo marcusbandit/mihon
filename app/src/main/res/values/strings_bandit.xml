@@ -3,7 +3,10 @@
     <string name="bandit_section_caught_up">Caught up</string>
     <string name="bandit_section_behind">Behind</string>
     <string name="bandit_section_hiatus">Hiatus</string>
+    <string name="bandit_section_hidden">Hidden</string>
     <string name="bandit_update_all">Update all</string>
     <string name="bandit_action_mark_hiatus">Mark as on hiatus</string>
     <string name="bandit_action_remove_hiatus">Remove from hiatus</string>
+    <string name="bandit_action_hide">Hide</string>
+    <string name="bandit_action_unhide">Unhide</string>
 </resources>
