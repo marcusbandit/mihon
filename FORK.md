@@ -23,6 +23,8 @@ updates itself from this repo's releases.
   but not its history, and doesn't update trackers. Its new chapters aren't downloaded automatically.
 - While a series has downloads, the download menu on its page starts with an entry that deletes them all, queued ones
   included.
+- A line in a series' chapter list marks how far its tracker says you've read, whichever scanlator's chapters are shown.
+  The flag at the top scrolls to it.
 - Library updates run every 12 hours on any unmetered network by default, and skip only finished series. The toolbar's
   Update all action updates every entry, whatever the restrictions say.
 

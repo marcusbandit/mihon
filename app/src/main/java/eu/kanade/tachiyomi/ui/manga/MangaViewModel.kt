@@ -75,6 +75,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.bandit.progress.TrackerProgress
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
 import mihon.domain.source.interactor.UpdateMangaFromRemote
@@ -1226,6 +1227,9 @@ sealed class ChapterList {
         val id: String,
         val count: Int,
     ) : ChapterList()
+
+    @Immutable
+    data class TrackerMark(val progress: TrackerProgress) : ChapterList()
 
     @Immutable
     data class Item(

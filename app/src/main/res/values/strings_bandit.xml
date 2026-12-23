@@ -11,4 +11,5 @@
     <string name="bandit_action_unhide">Unhide</string>
     <string name="bandit_delete_downloads">Delete all downloads</string>
     <string name="bandit_delete_downloads_confirm">Delete all downloads for this series?</string>
+    <string name="bandit_scroll_to_progress">Scroll to tracker progress</string>
 </resources>
