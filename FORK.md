@@ -16,6 +16,9 @@ updates itself from this repo's releases.
 - Mark as on hiatus, in a series' ⋮ menu or in the library's ⋮ after long-pressing covers, puts it in Hiatus
   whatever the source says. It leaves when a new chapter arrives. While it is there, its page says On hiatus in the
   status line. Every library update checks Hiatus entries, whatever the restrictions and category settings say.
+- A series in Hiatus goes on hold on its trackers, from Reading or Plan to read, and gets its earlier status there back
+  when it leaves. A series you put on hold, dropped or completed yourself keeps that status. With tracking updates off,
+  only a hiatus you marked by hand goes to the trackers.
 - Incognito mode shows one more section, Hidden. Series added to the library in incognito mode go there, and Hide and
   Unhide, in a series' ⋮ menu or after long-pressing covers in incognito mode, move existing ones. A hidden series is in
   no other section or category. Outside incognito mode it's also missing from search, Updates, History, Upcoming and the
@@ -77,6 +80,8 @@ somewhere safe outside the repo; GitHub can't hand a secret back.
   Statistics, can turn up as a duplicate when you add a similar title, and shows in the download queue and its
   notifications while one of its chapters downloads.
 - Hiding an extension doesn't hide the series you added from it; hide those themselves.
+- AniList allows few requests a minute, and going on hold takes two, so a library with many series in Hiatus needs a few
+  minutes the first time. Anything that fails is tried again when the library opens or updates.
 - The heart asks only while Settings > Library > Default category is Always ask. With a default category set, it adds
   the series there without asking.
 - The fork's strings live in `app/src/main/res/values/strings_bandit.xml` rather than the i18n module, and its

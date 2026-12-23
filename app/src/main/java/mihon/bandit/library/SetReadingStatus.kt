@@ -14,7 +14,6 @@ import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
@@ -42,10 +41,8 @@ class SetReadingStatus(
 ) {
 
     suspend fun await(mangaList: List<Manga>, status: ReadingStatus) {
-        val hiatusIds = readingSections.subscribeHiatusIds().first()
-        val onHiatus = mangaList.map { it.id }.filter { it in hiatusIds }
         // A hiatus holds a series in its own section whatever its status
-        if (onHiatus.isNotEmpty()) readingSections.markHiatus(onHiatus, onHiatus = false)
+        readingSections.endHiatus(mangaList.mapTo(HashSet()) { it.id })
 
         val notFound = mutableListOf<Manga>()
         val lookupErrors = mutableListOf<Exception>()
@@ -96,7 +93,7 @@ class SetReadingStatus(
         tracks.forEach { track ->
             val tracker = trackerManager.get(track.trackerId) ?: return@forEach
             if (hasStatus(track, status)) return@forEach
-            val trackerStatus = trackerStatus(tracker, status) ?: return@forEach
+            val trackerStatus = TrackerStatusNames.numberFor(tracker, status) ?: return@forEach
 
             val dbTrack = track.toDbTrack()
             if (status == ReadingStatus.Completed && dbTrack.finished_reading_date == 0L) {
@@ -150,12 +147,5 @@ class SetReadingStatus(
         }
 
         private fun comparable(title: String): String = title.lowercase().filter(Char::isLetterOrDigit)
-
-        /** The number [tracker] gives [status]. */
-        private fun trackerStatus(tracker: Tracker, status: ReadingStatus): Long? {
-            return tracker.getStatusList().firstOrNull {
-                TrackerStatusNames.statusFor(tracker.getStatus(it)) == status
-            }
-        }
     }
 }
