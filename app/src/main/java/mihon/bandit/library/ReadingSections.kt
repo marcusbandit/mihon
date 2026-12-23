@@ -40,6 +40,7 @@ class ReadingSections(
     private val trackerManager: TrackerManager,
     private val trackPreferences: TrackPreferences,
     private val hiatusStore: HiatusStore,
+    private val hiatusHolds: HiatusHolds,
     private val hiddenManga: HiddenManga,
     private val statusPicks: StatusPicks,
     private val layoutStore: LibraryLayoutStore,
@@ -71,6 +72,7 @@ class ReadingSections(
         return combine(
             combine(
                 getTracksPerManga.subscribe(),
+                hiatusHolds.changes(),
                 statusPicks.changes(),
                 getCategories.subscribe(),
                 ::statedStatuses,
@@ -87,16 +89,12 @@ class ReadingSections(
 
     /**
      * Records entries whose source went on hiatus, forgets the ones whose source status moved on, and ends the reader's
-     * own hiatus marks once a chapter arrives. Trackers that still say reading for a finished series read to the end
-     * are told it's completed, unless it's hidden.
+     * own hiatus marks once a chapter arrives. Then tells the trackers of every series that isn't hidden: it's on hold
+     * while in Hiatus, and completed once it's finished and read to the end.
      */
     suspend fun reconcile() {
         val library = getLibraryManga.await()
-        val tracksPerManga = getTracksPerManga.await()
-        if (trackPreferences.autoUpdateTrack.get()) {
-            completeOnTrackers(library.filterNot { hiddenManga.isHidden(it.manga) }, tracksPerManga)
-        }
-        val stated = statedStatuses(tracksPerManga, statusPicks.getAll(), getCategories.await())
+        val stated = currentInputs().stated
         val statedStatuses = library
             .mapNotNull { manga -> statedStatus(manga, stated)?.let { manga.id to it } }
             .toMap()
@@ -107,6 +105,11 @@ class ReadingSections(
                 records = records,
                 now = Clock.System.now(),
             )
+        }
+
+        hiatusHolds.sync(::trackerEntries)
+        if (trackPreferences.autoUpdateTrack.get()) {
+            completeOnTrackers(library.filterNot { hiddenManga.isHidden(it.manga) }, getTracksPerManga.await())
         }
     }
 
@@ -123,10 +126,27 @@ class ReadingSections(
     /** Puts the entries with [mangaIds] in Hiatus until a chapter arrives, or takes them out of it. */
     fun markHiatus(mangaIds: Collection<Long>, onHiatus: Boolean) {
         appScope.launch {
-            val library = getLibraryManga.await().filter { it.id in mangaIds }
-            hiatusStore.update { records ->
-                ReadingSectionRules.markHiatus(library, records, onHiatus, Clock.System.now())
-            }
+            setHiatus(getLibraryManga.await().filter { it.id in mangaIds }, onHiatus)
+            reconcile()
+        }
+    }
+
+    /**
+     * Takes the entries with [mangaIds] out of Hiatus for a status the reader picked, which their trackers are about
+     * to get rather than the one from before the hiatus.
+     */
+    suspend fun endHiatus(mangaIds: Set</* Manga */ Long>) {
+        val inputs = currentInputs()
+        val onHiatus = getLibraryManga.await()
+            .filter { it.id in mangaIds && resolveShown(it, inputs) == ReadingSection.Hiatus }
+        setHiatus(onHiatus, onHiatus = false)
+        val tracksPerManga = getTracksPerManga.await()
+        hiatusHolds.forget(mangaIds.flatMap { tracksPerManga[it].orEmpty() })
+    }
+
+    private fun setHiatus(library: List<LibraryManga>, onHiatus: Boolean) {
+        hiatusStore.update { records ->
+            ReadingSectionRules.markHiatus(library, records, onHiatus, Clock.System.now())
         }
     }
 
@@ -147,7 +167,12 @@ class ReadingSections(
     }
 
     private suspend fun currentInputs() = Inputs(
-        stated = statedStatuses(getTracksPerManga.await(), statusPicks.getAll(), getCategories.await()),
+        stated = statedStatuses(
+            tracksPerManga = getTracksPerManga.await(),
+            holds = hiatusHolds.getAll(),
+            picks = statusPicks.getAll(),
+            categories = getCategories.await(),
+        ),
         hiatusRecords = hiatusStore.get(),
     )
 
@@ -220,12 +245,13 @@ class ReadingSections(
 
     private fun statedStatuses(
         tracksPerManga: Map<Long, List<Track>>,
+        holds: Map<String, Long>,
         picks: Map<String, StatusPick>,
         categories: List<Category>,
     ) = StatedStatuses(
-        trackers = trackerStatuses(tracksPerManga, loggedIn = true),
+        trackers = trackerStatuses(tracksPerManga, holds, loggedIn = true),
         picks = picks,
-        loggedOutTrackers = trackerStatuses(tracksPerManga, loggedIn = false),
+        loggedOutTrackers = trackerStatuses(tracksPerManga, holds, loggedIn = false),
         categories = categoryStatuses(categories),
     )
 
@@ -249,6 +275,21 @@ class ReadingSections(
                 statusesByLabel[category.name.trim().lowercase()]?.let { category.id to it }
             }
             .toMap()
+    }
+
+    /** A hiatus the reader marked goes to the trackers even while they aren't updated automatically. */
+    private suspend fun trackerEntries(): HiatusHolds.Entries {
+        val library = getLibraryManga.await().filterNot { hiddenManga.isHidden(it.manga) }
+        val inputs = currentInputs()
+        val tracksPerManga = getTracksPerManga.await()
+        val autoUpdate = trackPreferences.autoUpdateTrack.get()
+        val (onHiatus, others) = library.partition { resolveShown(it, inputs) == ReadingSection.Hiatus }
+        return HiatusHolds.Entries(
+            onHiatus = onHiatus
+                .filter { autoUpdate || inputs.hiatusRecords[it.id]?.manual == true }
+                .flatMap { tracksPerManga[it.id].orEmpty() },
+            others = others.flatMap { tracksPerManga[it.id].orEmpty() },
+        )
     }
 
     private suspend fun completeOnTrackers(library: List<LibraryManga>, tracksPerManga: Map<Long, List<Track>>) {
@@ -275,6 +316,7 @@ class ReadingSections(
      */
     private fun trackerStatuses(
         tracksPerManga: Map<Long, List<Track>>,
+        holds: Map<String, Long>,
         loggedIn: Boolean,
     ): Map<Long, ReadingStatus> {
         val trackers = trackerManager.trackers
@@ -284,7 +326,7 @@ class ReadingSections(
             tracks
                 .sortedByDescending { it.lastChapterRead }
                 .firstNotNullOfOrNull { track ->
-                    TrackerStatusNames.statusFor(trackers[track.trackerId]?.getStatus(track.status))
+                    trackers[track.trackerId]?.let { HiatusHolds.ownStatus(it, track, holds) }
                 }
                 ?.let { mangaId to it }
         }

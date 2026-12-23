@@ -1,6 +1,7 @@
 package mihon.bandit.library
 
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.tachiyomi.data.track.Tracker
 import tachiyomi.i18n.MR
 
 /**
@@ -26,4 +27,9 @@ object TrackerStatusNames {
     )
 
     fun statusFor(statusName: StringResource?): ReadingStatus? = statuses[statusName]
+
+    /** The number [tracker] gives [status], or null if it has no such status. */
+    fun numberFor(tracker: Tracker, status: ReadingStatus): Long? {
+        return tracker.getStatusList().firstOrNull { statusFor(tracker.getStatus(it)) == status }
+    }
 }
