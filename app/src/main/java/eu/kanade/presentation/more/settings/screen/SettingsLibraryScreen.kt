@@ -19,6 +19,8 @@ import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
+import mihon.bandit.library.libraryTabsTitle
+import mihon.bandit.library.startTabPreference
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.LocalNavigator
 import tachiyomi.domain.category.model.Category
@@ -78,7 +80,7 @@ data object SettingsLibraryScreen : SearchableSettings {
             title = stringResource(MR.strings.categories),
             preferenceItems = listOf(
                 Preference.PreferenceItem.TextPreference(
-                    title = stringResource(MR.strings.action_edit_categories),
+                    title = libraryTabsTitle(),
                     subtitle = pluralStringResource(
                         MR.plurals.num_categories,
                         count = userCategoriesCount,
@@ -86,6 +88,7 @@ data object SettingsLibraryScreen : SearchableSettings {
                     ),
                     onClick = { navigator.push(CategoryRoute) },
                 ),
+                startTabPreference(),
                 Preference.PreferenceItem.ListPreference(
                     preference = libraryPreferences.defaultCategory,
                     entries = ids.zip(labels).toMap(),
