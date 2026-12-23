@@ -15,11 +15,9 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
-import mihon.bandit.library.updateAllTitle
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
-import mihon.icons.materialsymbols.rounded.Refresh
 import mihon.icons.materialsymbols.rounded.SelectAll
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.Pill
@@ -36,7 +34,7 @@ fun LibraryToolbar(
     onClickInvertSelection: () -> Unit,
     onClickFilter: () -> Unit,
     onClickRefresh: () -> Unit,
-    onClickGlobalUpdate: () -> Unit,
+    updateButton: @Composable () -> Unit,
     onClickOpenRandomManga: () -> Unit,
     searchQuery: String?,
     onSearchQueryChange: (String?) -> Unit,
@@ -55,7 +53,7 @@ fun LibraryToolbar(
         onSearchQueryChange = onSearchQueryChange,
         onClickFilter = onClickFilter,
         onClickRefresh = onClickRefresh,
-        onClickGlobalUpdate = onClickGlobalUpdate,
+        updateButton = updateButton,
         onClickOpenRandomManga = onClickOpenRandomManga,
         scrollBehavior = scrollBehavior,
     )
@@ -69,7 +67,7 @@ private fun LibraryRegularToolbar(
     onSearchQueryChange: (String?) -> Unit,
     onClickFilter: () -> Unit,
     onClickRefresh: () -> Unit,
-    onClickGlobalUpdate: () -> Unit,
+    updateButton: @Composable () -> Unit,
     onClickOpenRandomManga: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
 ) {
@@ -104,11 +102,11 @@ private fun LibraryRegularToolbar(
                         iconTint = filterTint,
                         onClick = onClickFilter,
                     ),
-                    AppBar.Action(
-                        title = updateAllTitle(),
-                        icon = MaterialSymbols.Rounded.Refresh,
-                        onClick = onClickGlobalUpdate,
-                    ),
+                ),
+            )
+            updateButton()
+            AppBarActions(
+                listOf(
                     AppBar.OverflowAction(
                         title = stringResource(MR.strings.action_update_category),
                         onClick = onClickRefresh,

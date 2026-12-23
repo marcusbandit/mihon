@@ -150,9 +150,14 @@ class ReadingSections(
         }
     }
 
-    suspend fun filter(library: List<LibraryManga>, section: ReadingSection): List<LibraryManga> {
+    /** The entries of [library] that the library shows in any of the sections and categories with [categoryIds]. */
+    suspend fun filter(library: List<LibraryManga>, categoryIds: Set</* Category */ Long>): List<LibraryManga> {
         val inputs = currentInputs().copy(hiddenIds = hiddenManga.ids.first())
-        return library.filter { resolve(it, inputs) == section }
+        return library.filter { manga ->
+            val section = resolve(manga, inputs)
+            val isInCategory = section != ReadingSection.Hidden && manga.categories.any { it in categoryIds }
+            section.categoryId in categoryIds || isInCategory
+        }
     }
 
     /**

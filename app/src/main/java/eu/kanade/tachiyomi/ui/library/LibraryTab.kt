@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import mihon.bandit.hidden.hideSelectionAction
 import mihon.bandit.library.ChangeCategoryDialog
 import mihon.bandit.library.ReadingSection
+import mihon.bandit.library.UpdateLibraryButton
 import mihon.bandit.library.hiatusSelectionAction
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalSearchRoute
@@ -71,9 +72,8 @@ fun LibraryTab() {
 
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val onClickRefresh: suspend (Category?) -> Boolean = { category ->
-        // Without a category this is the library's Update all action
-        val started = LibraryUpdateWorker.startNow(context.workManager, category, updateAll = category == null)
+    val startUpdate: suspend (Category?, List<Category>?) -> Boolean = { category, checked ->
+        val started = LibraryUpdateWorker.startNow(context.workManager, category, checked)
         scope.launch {
             val msgRes = when {
                 !started -> MR.strings.update_already_running
@@ -84,6 +84,7 @@ fun LibraryTab() {
         }
         started
     }
+    val onClickRefresh: suspend (Category?) -> Boolean = { startUpdate(it, null) }
 
     Scaffold(
         topBar = { scrollBehavior ->
@@ -101,7 +102,11 @@ fun LibraryTab() {
                 onClickInvertSelection = viewModel::invertSelection,
                 onClickFilter = viewModel::showSettingsDialog,
                 onClickRefresh = { scope.launch { val _ = onClickRefresh(state.activeCategory) } },
-                onClickGlobalUpdate = { scope.launch { val _ = onClickRefresh(null) } },
+                updateButton = {
+                    UpdateLibraryButton(state.displayedCategories) { checked ->
+                        scope.launch { val _ = startUpdate(null, checked) }
+                    }
+                },
                 onClickOpenRandomManga = {
                     scope.launch {
                         val randomItem = viewModel.getRandomLibraryItemForCurrentCategory()

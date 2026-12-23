@@ -54,6 +54,16 @@ class LibraryLayoutTest {
     }
 
     @Test
+    fun `the update button starts with caught up and hiatus, and a renamed category stays checked`() {
+        val renamed = favourites.copy(name = "Best")
+        val layout = LibraryLayout()
+
+        all.filter { LibraryLayout.pageKey(it) in layout.update } shouldBe listOf(caughtUp, hiatus)
+        layout.toggleUpdate(caughtUp).toggleUpdate(favourites).rename(favourites, "Best").update shouldBe
+            setOf(LibraryLayout.pageKey(hiatus), LibraryLayout.pageKey(renamed))
+    }
+
+    @Test
     fun `a new category goes last`() {
         val layout = LibraryLayout().arrange(shown = LibraryLayout().tabs(all), all = LibraryLayout().tabs(all))
         val added = category(id = 6, name = "New")
