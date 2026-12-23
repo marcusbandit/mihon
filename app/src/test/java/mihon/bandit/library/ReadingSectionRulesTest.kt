@@ -71,13 +71,11 @@ class ReadingSectionRulesTest {
     fun `a picked status holds until the reader reads on`() {
         val pick = StatusPick(ReadingStatus.OnHold, readCount = 4)
         val completed = StatusPick(ReadingStatus.Completed, readCount = 4)
-        val untouched = libraryManga(total = 10, read = 4)
-        val readOn = libraryManga(total = 10, read = 5)
 
-        ReadingSectionRules.pickedStatus(untouched, pick) shouldBe ReadingStatus.OnHold
-        ReadingSectionRules.pickedStatus(readOn, pick) shouldBe null
-        ReadingSectionRules.pickedStatus(readOn, completed) shouldBe ReadingStatus.Completed
-        ReadingSectionRules.pickedStatus(untouched, pick = null) shouldBe null
+        ReadingSectionRules.pickedStatus(readCount = 4, pick) shouldBe ReadingStatus.OnHold
+        ReadingSectionRules.pickedStatus(readCount = 5, pick) shouldBe null
+        ReadingSectionRules.pickedStatus(readCount = 5, completed) shouldBe ReadingStatus.Completed
+        ReadingSectionRules.pickedStatus(readCount = 4, pick = null) shouldBe null
     }
 
     @Test

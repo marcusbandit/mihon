@@ -868,7 +868,7 @@ class TrackerSearchViewModel(
     fun registerTracking(item: TrackSearch) {
         appScope.launch {
             tracker.register(item, mangaId)
-            setReadingStatus.onLinked(mangaId)
+            setReadingStatus.onLinked(mangaId, tracker.id)
         }
     }
 

@@ -132,7 +132,7 @@ private fun StatusRow(
  * What the dialog starts from.
  *
  * @property manga the series that can have a status, which leaves out hidden ones, as they are in no section.
- * @property status the status all of [manga] have, or null if they differ.
+ * @property status the status all of [manga] have, or null if they differ or are in Hiatus.
  * @property isNew whether the dialog adds to the library, rather than changing what's in it.
  * @property statusCategoryIds the reader's own categories named like a status.
  */

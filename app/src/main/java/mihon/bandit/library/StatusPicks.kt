@@ -44,10 +44,6 @@ class StatusPicks(
         if (updated != current) preference.set(updated)
     }
 
-    fun onMigrate(from: Manga, to: Manga) {
-        getAll()[key(from)]?.let { set(to, it) }
-    }
-
     companion object {
         fun key(manga: Manga): String = "${manga.source} ${manga.url}"
     }
