@@ -19,9 +19,14 @@ data class LibraryTab(val key: String, val status: ReadingStatus?, val categorie
  * @property order the keys of the tabs, and of the sections within them, in the order they show. Categories go by name
  *  rather than id, so it still holds after a restore gives them new ids.
  * @property start the key of the section or category the library opens on, or empty for the first one.
+ * @property update the keys of the sections and categories that the library's update button checks for chapters.
  */
 @Serializable
-data class LibraryLayout(val order: List<String> = emptyList(), val start: String = "") {
+data class LibraryLayout(
+    val order: List<String> = emptyList(),
+    val start: String = "",
+    val update: Set<String> = setOf(sectionKey(ReadingSection.CaughtUp), sectionKey(ReadingSection.Hiatus)),
+) {
 
     /** [categories] as tabs in the reader's order. The ones the reader hasn't placed yet go last, as they came. */
     fun tabs(categories: Collection<Category>): List<LibraryTab> {
@@ -67,7 +72,13 @@ data class LibraryLayout(val order: List<String> = emptyList(), val start: Strin
                 newKey -> ""
                 else -> start
             },
+            update = if (oldKey in update) update - oldKey + newKey else update - newKey,
         )
+    }
+
+    fun toggleUpdate(category: Category): LibraryLayout {
+        val key = pageKey(category)
+        return copy(update = if (key in update) update - key else update + key)
     }
 
     companion object {
@@ -75,11 +86,13 @@ data class LibraryLayout(val order: List<String> = emptyList(), val start: Strin
         fun pageKey(category: Category): String {
             val section = ReadingSection.fromCategoryId(category.id)
             return when {
-                section != null -> "section/${section.name}"
+                section != null -> sectionKey(section)
                 category.isSystemCategory -> "default"
                 else -> "category/${category.name}"
             }
         }
+
+        private fun sectionKey(section: ReadingSection): String = "section/${section.name}"
 
         private fun tabKey(category: Category): String {
             val status = ReadingSection.fromCategoryId(category.id)?.status

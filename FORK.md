@@ -37,8 +37,9 @@ updates itself from this repo's releases.
   included.
 - A line in a series' chapter list marks how far its tracker says you've read, whichever scanlator's chapters are shown.
   The flag at the top scrolls to it.
-- Library updates run every 12 hours on any unmetered network by default, and skip only finished series. The toolbar's
-  Update all action updates every entry, whatever the restrictions say.
+- Library updates run every 12 hours on any unmetered network by default, and skip only finished series.
+- The library's update button checks the sections and categories you pick, whatever the restrictions say. Press and hold
+  it to pick them. Caught up and Hiatus are picked to begin with.
 
 ## Keeping it in sync
 

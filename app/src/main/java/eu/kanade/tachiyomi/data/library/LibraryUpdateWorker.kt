@@ -135,8 +135,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         libraryPreferences.lastUpdatedTimestamp.set(Clock.System.now().toEpochMilliseconds())
 
         val categoryId = inputData.getLong(KEY_CATEGORY, -1L)
-        val updateAll = inputData.getBoolean(KEY_UPDATE_ALL, false)
-        addMangaToQueue(categoryId, updateAll)
+        val checkedIds = inputData.getLongArray(KEY_CHECKED)?.toSet()
+        addMangaToQueue(categoryId, checkedIds)
 
         return withContext(Dispatchers.IO) {
             try {
@@ -173,18 +173,20 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
      * Adds list of manga to be updated.
      *
      * @param categoryId the ID of the category to update, or -1 if no category specified.
-     * @param updateAll whether to update every entry, ignoring the category and entry restrictions.
+     * @param checkedIds the IDs of the sections and categories to update whatever the restrictions say, or null to
+     *  go by [categoryId].
      */
-    private suspend fun addMangaToQueue(categoryId: Long, updateAll: Boolean) {
+    private suspend fun addMangaToQueue(categoryId: Long, checkedIds: Set<Long>?) {
         val libraryManga = getLibraryManga.await()
         val section = ReadingSection.fromCategoryId(categoryId)
         // Only an update can find the chapter that ends a hiatus, so those entries are always checked
-        val onHiatus = readingSections.filter(libraryManga, ReadingSection.Hiatus).mapTo(HashSet()) { it.id }
+        val onHiatus = readingSections.filter(libraryManga, setOf(ReadingSection.Hiatus.categoryId))
+            .mapTo(HashSet()) { it.id }
 
-        val listToUpdate = if (updateAll) {
-            libraryManga
+        val listToUpdate = if (checkedIds != null) {
+            readingSections.filter(libraryManga, checkedIds)
         } else if (section != null) {
-            readingSections.filter(libraryManga, section)
+            readingSections.filter(libraryManga, setOf(categoryId))
         } else if (categoryId != -1L) {
             libraryManga.filter { categoryId in it.categories }
         } else {
@@ -199,7 +201,11 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
             }
         }
 
-        val restrictions = if (updateAll) emptySet() else libraryPreferences.autoUpdateMangaRestrictions.get()
+        val restrictions = if (checkedIds == null) {
+            libraryPreferences.autoUpdateMangaRestrictions.get()
+        } else {
+            emptySet()
+        }
         val skippedUpdates = mutableListOf<Pair<Manga, String?>>()
         val timeZone = TimeZone.currentSystemDefault()
         val fetchWindowUpperBound = fetchInterval.getWindow(
@@ -466,9 +472,9 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         private const val KEY_CATEGORY = "category"
 
         /**
-         * Key for updating every entry, whatever the category and entry restrictions say.
+         * Key for the sections and categories checked for the library's update button.
          */
-        private const val KEY_UPDATE_ALL = "update_all"
+        private const val KEY_CHECKED = "checked"
 
         fun setupTask(
             context: Context,
@@ -525,7 +531,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
         suspend fun startNow(
             workManager: WorkManager,
             category: Category? = null,
-            updateAll: Boolean = false,
+            checked: List<Category>? = null,
         ): Boolean {
             if (workManager.isRunning(TAG)) {
                 // Already running either as a scheduled or manual job
@@ -534,7 +540,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
             val inputData = workDataOf(
                 KEY_CATEGORY to category?.id,
-                KEY_UPDATE_ALL to updateAll,
+                KEY_CHECKED to checked?.map { it.id }?.toLongArray(),
             )
             val request = OneTimeWorkRequestBuilder<LibraryUpdateWorker>()
                 .addTag(TAG)
