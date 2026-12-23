@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import mihon.bandit.hidden.HiddenSources
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MigrateSearchRoute
 import mihon.core.navigation.MigrationListRoute
@@ -319,6 +320,7 @@ private fun SourceItem(
 class MigrationConfigViewModel(
     val sourcePreferences: SourcePreferences,
     private val sourceManager: SourceManager,
+    private val hiddenSources: HiddenSources,
 ) : ViewModel() {
 
     val state: StateFlow<MigrationConfigViewModel.State>
@@ -354,7 +356,7 @@ class MigrationConfigViewModel(
         val includedSources = sourcePreferences.migrationSources.get()
         val disabledSources = sourcePreferences.disabledSources.get()
             .mapNotNull { it.toLongOrNull() }
-        val sources = sourceManager.getAll()
+        val sources = hiddenSources.conceal(sourceManager.getAll()) { it.id }
             .asSequence()
             .filterNot { it.isLocalOrStub() }
             .filter { it.legacyLang in languages }

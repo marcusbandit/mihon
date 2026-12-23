@@ -56,6 +56,7 @@ import eu.kanade.tachiyomi.ui.browse.extension.details.ExtensionDetailsViewModel
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.startActivityOrToast
+import mihon.bandit.hidden.HideExtensionSwitch
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Settings
@@ -365,6 +366,7 @@ private fun DetailsHeader(
                 }
             },
         )
+        HideExtensionSwitch(extension.pkgName)
 
         HorizontalDivider()
     }

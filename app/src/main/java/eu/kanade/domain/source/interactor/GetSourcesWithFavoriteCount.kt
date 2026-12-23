@@ -5,6 +5,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import mihon.bandit.hidden.HiddenManga
+import mihon.bandit.hidden.HiddenSources
 import tachiyomi.core.common.util.lang.compareToWithCollator
 import tachiyomi.domain.source.model.Source
 import tachiyomi.domain.source.repository.SourceRepository
@@ -16,13 +17,14 @@ class GetSourcesWithFavoriteCount(
     private val repository: SourceRepository,
     private val preferences: SourcePreferences,
     private val hiddenManga: HiddenManga,
+    private val hiddenSources: HiddenSources,
 ) {
 
     fun subscribe(): Flow<List<Pair<Source, Long>>> {
         return combine(
             preferences.migrationSortingDirection.changes(),
             preferences.migrationSortingMode.changes(),
-            repository.getSourcesWithFavoriteCount(),
+            hiddenSources.conceal(repository.getSourcesWithFavoriteCount()) { (source, _) -> source.id },
             hiddenManga.concealed,
         ) { direction, mode, list, concealed ->
             list

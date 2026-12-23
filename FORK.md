@@ -21,6 +21,8 @@ updates itself from this repo's releases.
   no other section or category. Outside incognito mode it's also missing from search, Updates, History, Upcoming and the
   migration list, and it never shows in the widget or in library update notifications. Reading it saves its progress,
   but not its history, and doesn't update trackers. Its new chapters aren't downloaded automatically.
+- An extension's page has a switch, shown in incognito mode, that hides the extension outside it. It and its sources are
+  then missing from Browse, the extension list, global search, migration and extension updates.
 - While a series has downloads, the download menu on its page starts with an entry that deletes them all, queued ones
   included.
 - A line in a series' chapter list marks how far its tracker says you've read, whichever scanlator's chapters are shown.
@@ -67,5 +69,6 @@ somewhere safe outside the repo; GitHub can't hand a secret back.
 - Outside incognito mode, a hidden series still says it's in the library when you find it in its source, counts in
   Statistics, can turn up as a duplicate when you add a similar title, and shows in the download queue and its
   notifications while one of its chapters downloads.
+- Hiding an extension doesn't hide the series you added from it; hide those themselves.
 - The fork's strings live in `app/src/main/res/values/strings_bandit.xml` rather than the i18n module, and its
   changes are listed here and in release notes rather than in `CHANGELOG.md`, so rebases don't conflict there.

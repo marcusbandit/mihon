@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.bandit.hidden.HiddenExtensions
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.extension.interactor.UpdateExtensionStores
 import mihon.domain.extension.model.ExtensionStore
@@ -61,6 +62,7 @@ class ExtensionManager(
     private val updateExtensionStores: UpdateExtensionStores,
     private val installer: ExtensionInstaller,
     private val extensionUpdateNotifier: ExtensionUpdateNotifier,
+    private val hiddenExtensions: HiddenExtensions,
 ) {
 
     private val initialized = CompletableDeferred<Unit>()
@@ -112,6 +114,13 @@ class ExtensionManager(
         scope.launch(Dispatchers.IO) {
             initialized.await()
             extensionStoreRepository.getAllAsFlow().collect(::assignStores)
+        }
+    }
+
+    init {
+        scope.launch(Dispatchers.IO) {
+            initialized.await()
+            hiddenExtensions.packages.drop(1).collect { updatePendingUpdatesCount() }
         }
     }
 
@@ -213,7 +222,7 @@ class ExtensionManager(
         setAvailableExtensions(extensions)
 
         val names = (loadedExtensionMapFlow.value.values + notLoadedExtensionMapFlow.value.values)
-            .filter { it.hasUpdate }
+            .filter { it.hasUpdate && !hiddenExtensions.isHidden(it) }
             .map { it.name }
         if (names.isNotEmpty()) {
             extensionUpdateNotifier.promptUpdates(names)
@@ -423,7 +432,7 @@ class ExtensionManager(
 
     private fun updatePendingUpdatesCount() {
         val pendingUpdateCount = (loadedExtensionMapFlow.value.values + notLoadedExtensionMapFlow.value.values)
-            .count { it.hasUpdate }
+            .count { it.hasUpdate && !hiddenExtensions.isHidden(it) }
         preferences.extensionUpdatesCount.set(pendingUpdateCount)
         if (pendingUpdateCount == 0) {
             extensionUpdateNotifier.dismiss()
