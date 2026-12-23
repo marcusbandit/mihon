@@ -326,6 +326,9 @@ class MigrationConfigViewModel(
     val state: StateFlow<MigrationConfigViewModel.State>
         field = MutableStateFlow<MigrationConfigViewModel.State>(State())
 
+    /** The selected sources that are hidden right now, by their place in the selection, which [saveSources] keeps. */
+    private var concealedSelection: List<IndexedValue<Long>> = emptyList()
+
     private val sourcesComparator = { includedSources: List<Long> ->
         compareBy<MigrationSource>(
             { !it.isSelected },
@@ -356,7 +359,7 @@ class MigrationConfigViewModel(
         val includedSources = sourcePreferences.migrationSources.get()
         val disabledSources = sourcePreferences.disabledSources.get()
             .mapNotNull { it.toLongOrNull() }
-        val sources = hiddenSources.conceal(sourceManager.getAll()) { it.id }
+        val allSources = sourceManager.getAll()
             .asSequence()
             .filterNot { it.isLocalOrStub() }
             .filter { it.legacyLang in languages }
@@ -377,11 +380,17 @@ class MigrationConfigViewModel(
                     },
                 )
             }
+            .sortedWith(sourcesComparator(includedSources))
             .toList()
 
-        state.update { state ->
-            state.copy(sources = sources.sortedWith(sourcesComparator(includedSources)))
-        }
+        val sources = hiddenSources.conceal(allSources) { it.id }
+        val shownIds = sources.map { it.id }.toSet()
+        concealedSelection = allSources
+            .filter { it.isSelected }
+            .map { it.id }
+            .withIndex()
+            .filter { it.value !in shownIds }
+        state.update { it.copy(sources = sources) }
     }
 
     fun toggleSelection(id: Long) {
@@ -423,7 +432,8 @@ class MigrationConfigViewModel(
     fun saveSources() {
         state.value.sources
             .filter { source -> source.isSelected }
-            .map { source -> source.source.id }
+            .mapTo(mutableListOf()) { source -> source.source.id }
+            .apply { concealedSelection.forEach { (index, id) -> add(index.coerceAtMost(size), id) } }
             .let { sources -> sourcePreferences.migrationSources.set(sources) }
     }
 
