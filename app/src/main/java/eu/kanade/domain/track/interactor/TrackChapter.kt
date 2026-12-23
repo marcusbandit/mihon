@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import logcat.LogPriority
+import mihon.bandit.library.HiatusHolds
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.UpsertTrack
@@ -21,6 +22,7 @@ class TrackChapter(
     private val trackerManager: TrackerManager,
     private val upsertTrack: UpsertTrack,
     private val delayedTrackingStore: DelayedTrackingStore,
+    private val hiatusHolds: HiatusHolds,
 ) {
 
     suspend fun await(context: Context, mangaId: Long, chapterNumber: Double, setupJobOnFailure: Boolean = true) {
@@ -35,7 +37,7 @@ class TrackChapter(
                 }
 
                 async {
-                    runCatching {
+                    hiatusHolds.exclusively {
                         try {
                             val updatedTrack = service.refresh(track.toDbTrack())
                                 .toDomainTrack(idRequired = true)!!

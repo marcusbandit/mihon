@@ -109,7 +109,9 @@ class ReadingSections(
 
         hiatusHolds.sync(::trackerEntries)
         if (trackPreferences.autoUpdateTrack.get()) {
-            completeOnTrackers(library.filterNot { hiddenManga.isHidden(it.manga) }, getTracksPerManga.await())
+            // The sync may have taken minutes, so what was loaded before it no longer holds
+            val shown = getLibraryManga.await().filterNot { hiddenManga.isHidden(it.manga) }
+            completeOnTrackers(shown, getTracksPerManga.await())
         }
     }
 
@@ -132,16 +134,14 @@ class ReadingSections(
     }
 
     /**
-     * Takes the entries with [mangaIds] out of Hiatus for a status the reader picked, which their trackers are about
-     * to get rather than the one from before the hiatus.
+     * Takes the entries with [mangaIds] out of Hiatus for a status the reader picked, which goes to their trackers
+     * through [HiatusHolds.pick].
      */
     suspend fun endHiatus(mangaIds: Set</* Manga */ Long>) {
         val inputs = currentInputs()
         val onHiatus = getLibraryManga.await()
             .filter { it.id in mangaIds && resolveShown(it, inputs) == ReadingSection.Hiatus }
         setHiatus(onHiatus, onHiatus = false)
-        val tracksPerManga = getTracksPerManga.await()
-        hiatusHolds.forget(mangaIds.flatMap { tracksPerManga[it].orEmpty() })
     }
 
     private fun setHiatus(library: List<LibraryManga>, onHiatus: Boolean) {
@@ -282,18 +282,20 @@ class ReadingSections(
             .toMap()
     }
 
-    /** A hiatus the reader marked goes to the trackers even while they aren't updated automatically. */
+    /**
+     * A hiatus the reader marked goes to the trackers even while they aren't updated automatically. Series no longer in
+     * the library count as out of Hiatus, so they don't stay on hold.
+     */
     private suspend fun trackerEntries(): HiatusHolds.Entries {
-        val library = getLibraryManga.await().filterNot { hiddenManga.isHidden(it.manga) }
         val inputs = currentInputs()
-        val tracksPerManga = getTracksPerManga.await()
+        val tracksPerManga = getTracksPerManga.await() - hiddenManga.ids.first()
+        val onHiatus = getLibraryManga.await().filter { resolveShown(it, inputs) == ReadingSection.Hiatus }
         val autoUpdate = trackPreferences.autoUpdateTrack.get()
-        val (onHiatus, others) = library.partition { resolveShown(it, inputs) == ReadingSection.Hiatus }
         return HiatusHolds.Entries(
             onHiatus = onHiatus
                 .filter { autoUpdate || inputs.hiatusRecords[it.id]?.manual == true }
                 .flatMap { tracksPerManga[it.id].orEmpty() },
-            others = others.flatMap { tracksPerManga[it.id].orEmpty() },
+            others = (tracksPerManga - onHiatus.mapTo(HashSet()) { it.id }).values.flatten(),
         )
     }
 
