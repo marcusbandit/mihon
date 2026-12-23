@@ -19,6 +19,7 @@ import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.tachiyomi.ui.library.LibraryItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import mihon.bandit.library.KeepCurrentPage
 import mihon.bandit.library.ReadingSectionTabs
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryDisplayMode
@@ -55,6 +56,7 @@ fun LibraryContent(
         ),
     ) {
         val pagerState = rememberPagerState(currentPage) { categories.size }
+        KeepCurrentPage(categories, pagerState)
 
         val scope = rememberCoroutineScope()
         var isRefreshing by remember(pagerState.currentPage) { mutableStateOf(false) }

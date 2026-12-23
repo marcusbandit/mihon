@@ -9,6 +9,9 @@
     <string name="bandit_action_remove_hiatus">Remove from hiatus</string>
     <string name="bandit_action_hide">Hide</string>
     <string name="bandit_action_unhide">Unhide</string>
+    <string name="bandit_library_tabs">Library tabs</string>
+    <string name="bandit_start_tab">Start tab</string>
+    <string name="bandit_swap_sections">Swap sections</string>
     <string name="bandit_status_not_found">Not found on %1$s: %2$s</string>
     <string name="bandit_hide_extension">Show only in incognito</string>
     <string name="bandit_delete_downloads">Delete all downloads</string>
