@@ -14,8 +14,9 @@ enum class ReadingStatus(val label: StringResource) {
 }
 
 /**
- * A library section, shown ahead of the manual categories in this order until the reader rearranges them. Each one is a virtual category with a
- * negative id that the database never holds, so the pager, sorting and selection treat it like any category.
+ * A library section, shown ahead of the manual categories in this order until the reader rearranges them. Each one is
+ * a virtual category with a negative id that the database never holds, so the pager, sorting and selection treat it
+ * like any category.
  */
 enum class ReadingSection(val categoryId: Long, val status: ReadingStatus?) {
     CaughtUp(-101L, ReadingStatus.Reading),
