@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpOffset
 import eu.kanade.presentation.manga.DownloadAction
+import mihon.bandit.downloads.DeleteDownloadsMenuItem
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -60,6 +61,7 @@ private fun DownloadDropdownMenuItems(
         DownloadAction.BOOKMARKED_CHAPTERS to stringResource(MR.strings.download_bookmarked),
     )
 
+    DeleteDownloadsMenuItem(onDismissRequest)
     options.forEach { (downloadAction, string) ->
         DropdownMenuItem(
             text = { Text(text = string) },
