@@ -9,6 +9,7 @@
     <string name="bandit_action_remove_hiatus">Remove from hiatus</string>
     <string name="bandit_action_hide">Hide</string>
     <string name="bandit_action_unhide">Unhide</string>
+    <string name="bandit_hide_extension">Show only in incognito</string>
     <string name="bandit_delete_downloads">Delete all downloads</string>
     <string name="bandit_delete_downloads_confirm">Delete all downloads for this series?</string>
     <string name="bandit_scroll_to_progress">Scroll to tracker progress</string>

@@ -7,11 +7,13 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.Extension
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import mihon.bandit.hidden.HiddenExtensions
 
 @Inject
 class GetExtensionsByType(
     private val preferences: SourcePreferences,
     private val extensionManager: ExtensionManager,
+    private val hiddenExtensions: HiddenExtensions,
 ) {
 
     fun subscribe(): Flow<Extensions> {
@@ -19,9 +21,9 @@ class GetExtensionsByType(
 
         return combine(
             preferences.enabledLanguages.changes(),
-            extensionManager.loadedExtensionsFlow,
-            extensionManager.notLoadedExtensionsFlow,
-            extensionManager.availableExtensionsFlow,
+            hiddenExtensions.conceal(extensionManager.loadedExtensionsFlow),
+            hiddenExtensions.conceal(extensionManager.notLoadedExtensionsFlow),
+            hiddenExtensions.conceal(extensionManager.availableExtensionsFlow),
         ) { enabledLanguages, _loaded, _notLoaded, _available ->
             val byName = compareBy<Extension, String>(String.CASE_INSENSITIVE_ORDER) { it.name }
 

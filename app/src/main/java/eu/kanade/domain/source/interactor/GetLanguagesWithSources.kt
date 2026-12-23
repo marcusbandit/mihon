@@ -5,6 +5,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import mihon.bandit.hidden.HiddenSources
 import tachiyomi.domain.source.model.Source
 import tachiyomi.domain.source.repository.SourceRepository
 import java.util.SortedMap
@@ -13,13 +14,14 @@ import java.util.SortedMap
 class GetLanguagesWithSources(
     private val repository: SourceRepository,
     private val preferences: SourcePreferences,
+    private val hiddenSources: HiddenSources,
 ) {
 
     fun subscribe(): Flow<SortedMap<String, List<Source>>> {
         return combine(
             preferences.enabledLanguages.changes(),
             preferences.disabledSources.changes(),
-            repository.getSources(),
+            hiddenSources.conceal(repository.getSources()) { it.id },
         ) { enabledLanguage, disabledSource, sources ->
             val sortedSources = sources.sortedWith(
                 compareBy<Source> { it.id.toString() in disabledSource }
