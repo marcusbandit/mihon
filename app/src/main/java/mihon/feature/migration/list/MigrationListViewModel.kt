@@ -32,6 +32,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
+import mihon.bandit.hidden.HiddenSources
 import mihon.domain.migration.usecases.MigrateMangaUseCase
 import mihon.domain.source.interactor.UpdateMangaFromRemote
 import mihon.feature.migration.list.models.MigratingManga
@@ -55,6 +56,7 @@ class MigrationListViewModel(
     private val getChapterSummaryByMangaId: GetChapterSummaryByMangaId,
     private val migrateManga: MigrateMangaUseCase,
     private val updateMangaFromRemote: UpdateMangaFromRemote,
+    private val hiddenSources: HiddenSources,
 ) : ViewModel() {
 
     val state: StateFlow<MigrationListViewModel.State>
@@ -125,7 +127,7 @@ class MigrationListViewModel(
         val prioritizeByChapters = preferences.migrationPrioritizeByChapters.get()
         val deepSearchMode = preferences.migrationDeepSearchMode.get()
 
-        val sources = preferences.migrationSources.get()
+        val sources = hiddenSources.conceal(preferences.migrationSources.get()) { it }
             .mapNotNull { sourceManager.get(it) }
 
         for (manga in mangas) {
