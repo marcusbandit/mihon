@@ -17,8 +17,9 @@ updates itself from this repo's releases.
   whatever the source says. It leaves when a new chapter arrives. While it is there, its page says On hiatus in the
   status line. Every library update checks Hiatus entries, whatever the restrictions and category settings say.
 - A series in Hiatus goes on hold on its trackers, from Reading or Plan to read, and gets its earlier status there back
-  when it leaves. A series you put on hold, dropped or completed yourself keeps that status. With tracking updates off,
-  only a hiatus you marked by hand goes to the trackers.
+  when it leaves, or leaves the library. A series you put on hold, dropped or completed yourself keeps that status, and
+  picking a status for a tracker in the app takes the series out of Hiatus. With tracking updates off, only a hiatus you
+  marked by hand goes to the trackers.
 - Incognito mode shows one more section, Hidden. Series added to the library in incognito mode go there, and Hide and
   Unhide, in a series' ⋮ menu or after long-pressing covers in incognito mode, move existing ones. A hidden series is in
   no other section or category. Outside incognito mode it's also missing from search, Updates, History, Upcoming and the

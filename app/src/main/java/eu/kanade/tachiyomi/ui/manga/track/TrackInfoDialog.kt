@@ -352,6 +352,7 @@ class TrackStatusSelectorViewModel(
     @Assisted private val trackerId: Long,
     @AppCoroutineScope private val appScope: CoroutineScope,
     trackerManager: TrackerManager,
+    private val setReadingStatus: SetReadingStatus,
 ) : ViewModel() {
 
     val state: StateFlow<TrackStatusSelectorViewModel.State>
@@ -376,7 +377,7 @@ class TrackStatusSelectorViewModel(
 
     fun setStatus() {
         appScope.launch {
-            tracker.setRemoteStatus(track.toDbTrack(), state.value.selection)
+            setReadingStatus.awaitTracker(track, state.value.selection)
         }
     }
 

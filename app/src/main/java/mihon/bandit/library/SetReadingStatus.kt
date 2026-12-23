@@ -4,7 +4,6 @@ import android.content.Context
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import eu.kanade.domain.track.model.toDbTrack
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.track.EnhancedTracker
@@ -38,6 +37,7 @@ class SetReadingStatus(
     private val trackerManager: TrackerManager,
     private val statusPicks: StatusPicks,
     private val readingSections: ReadingSections,
+    private val hiatusHolds: HiatusHolds,
 ) {
 
     suspend fun await(mangaList: List<Manga>, status: ReadingStatus) {
@@ -70,6 +70,12 @@ class SetReadingStatus(
         withContext(Dispatchers.Main) { context.toast(messages.joinToString("\n")) }
     }
 
+    /** Sets the [trackerStatus] the reader picked for [track] alone, which takes the series out of Hiatus too. */
+    suspend fun awaitTracker(track: Track, trackerStatus: Long) {
+        readingSections.endHiatus(setOf(track.mangaId))
+        hiatusHolds.pick(track, trackerStatus)
+    }
+
     /** Hands the status picked for [mangaId], if it still holds, to the tracker the reader just linked it to. */
     suspend fun onLinked(mangaId: Long, trackerId: Long) {
         val manga = getManga.await(mangaId) ?: return
@@ -92,14 +98,14 @@ class SetReadingStatus(
     private suspend fun updateTrackers(manga: Manga, tracks: List<Track>, status: ReadingStatus) {
         tracks.forEach { track ->
             val tracker = trackerManager.get(track.trackerId) ?: return@forEach
-            if (hasStatus(track, status)) return@forEach
-            val trackerStatus = TrackerStatusNames.numberFor(tracker, status) ?: return@forEach
-
-            val dbTrack = track.toDbTrack()
-            if (status == ReadingStatus.Completed && dbTrack.finished_reading_date == 0L) {
-                dbTrack.finished_reading_date = Clock.System.now().toEpochMilliseconds()
+            val trackerStatus = track.status.takeIf { hasStatus(track, status) }
+                ?: TrackerStatusNames.numberFor(tracker, status)
+                ?: return@forEach
+            hiatusHolds.pick(track, trackerStatus) {
+                if (status == ReadingStatus.Completed && finished_reading_date == 0L) {
+                    finished_reading_date = Clock.System.now().toEpochMilliseconds()
+                }
             }
-            tracker.setRemoteStatus(dbTrack, trackerStatus)
         }
         if (tracksOf(manga.id).any { hasStatus(it, status) }) statusPicks.set(manga, null)
     }

@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.UpsertTrack
 import tachiyomi.domain.track.model.Track
 import tachiyomi.i18n.MR
@@ -37,6 +38,11 @@ class HiatusHoldsTest {
             val track = firstArg<DbTrack>()
             remote.getValue(track.remote_id).toDbTrack()
         }
+        coEvery { setRemoteStatus(any(), any()) } coAnswers {
+            val track = firstArg<DbTrack>().apply { status = secondArg() }
+            val _ = update(track)
+            local[track.remote_id] = remote.getValue(track.remote_id)
+        }
         coEvery { update(any(), any()) } answers {
             val track = firstArg<DbTrack>()
             remote[track.remote_id] = remote.getValue(track.remote_id)
@@ -45,27 +51,30 @@ class HiatusHoldsTest {
         }
     }
 
+    private val upsertTrack = mockk<UpsertTrack> {
+        coEvery { await(any()) } answers {
+            val track = firstArg<Track>()
+            local[track.remoteId] = track
+        }
+    }
+
     private val holds = HiatusHolds(
         preferenceStore = InMemoryPreferenceStore(),
         json = Json,
         trackerManager = mockk<TrackerManager> { every { get(TRACKER) } returns tracker },
-        upsertTrack = mockk<UpsertTrack> {
-            coEvery { await(any()) } answers {
-                val track = firstArg<Track>()
-                local[track.remoteId] = track
-            }
-        },
+        getTracks = mockk<GetTracks> { coEvery { await(any<Long>()) } answers { tracks() } },
+        upsertTrack = upsertTrack,
     )
 
     @Test
     fun `a series goes on hold with its hiatus and gets its own status back after`() = runTest {
         add(status = REREADING)
 
-        sync(onHiatus = tracks(), others = emptyList())
+        sync(onHiatus = true)
         remote.getValue(1).status shouldBe ON_HOLD
         HiatusHolds.ownStatus(tracker, local.getValue(1), holds.getAll()) shouldBe ReadingStatus.Reading
 
-        sync(onHiatus = emptyList(), others = tracks())
+        sync(onHiatus = false)
         remote.getValue(1).status shouldBe REREADING
         local.getValue(1).status shouldBe REREADING
         holds.getAll().shouldBeEmpty()
@@ -76,8 +85,8 @@ class HiatusHoldsTest {
         listOf(ON_HOLD, DROPPED, COMPLETED).forEach { status ->
             add(status)
 
-            sync(onHiatus = tracks(), others = emptyList())
-            sync(onHiatus = emptyList(), others = tracks())
+            sync(onHiatus = true)
+            sync(onHiatus = false)
 
             remote.getValue(1).status shouldBe status
         }
@@ -87,10 +96,10 @@ class HiatusHoldsTest {
     @Test
     fun `a status changed on the tracker's site during the hiatus stays`() = runTest {
         add(status = READING)
-        sync(onHiatus = tracks(), others = emptyList())
+        sync(onHiatus = true)
         remote[1] = remote.getValue(1).copy(status = DROPPED)
 
-        sync(onHiatus = emptyList(), others = tracks())
+        sync(onHiatus = false)
 
         remote.getValue(1).status shouldBe DROPPED
         holds.getAll().shouldBeEmpty()
@@ -101,35 +110,95 @@ class HiatusHoldsTest {
         add(status = READING)
         remote[1] = remote.getValue(1).copy(lastChapterRead = 12.0)
 
-        sync(onHiatus = tracks(), others = emptyList())
+        sync(onHiatus = true)
 
         remote.getValue(1).lastChapterRead shouldBe 12.0
         local.getValue(1).lastChapterRead shouldBe 12.0
     }
 
     @Test
-    fun `a forgotten hold leaves the tracker as it is`() = runTest {
+    fun `a status the reader picks during the hiatus stays after it`() = runTest {
         add(status = READING)
-        sync(onHiatus = tracks(), others = emptyList())
+        sync(onHiatus = true)
 
-        holds.forget(tracks())
-        sync(onHiatus = emptyList(), others = tracks())
+        holds.pick(local.getValue(1), ON_HOLD)
+        sync(onHiatus = false)
 
         remote.getValue(1).status shouldBe ON_HOLD
         HiatusHolds.ownStatus(tracker, local.getValue(1), holds.getAll()) shouldBe ReadingStatus.OnHold
     }
 
     @Test
+    fun `a pick that doesn't reach the tracker leaves its own status to go back to`() = runTest {
+        add(status = READING)
+        sync(onHiatus = true)
+        coEvery { tracker.setRemoteStatus(any(), any()) } returns Unit
+
+        holds.pick(local.getValue(1), COMPLETED)
+        sync(onHiatus = false)
+
+        remote.getValue(1).status shouldBe READING
+    }
+
+    @Test
+    fun `reading on during the hiatus keeps a rereading to go back to`() = runTest {
+        add(status = REREADING)
+        sync(onHiatus = true)
+        remote[1] = remote.getValue(1).copy(status = READING, lastChapterRead = 11.0)
+        local[1] = remote.getValue(1)
+
+        sync(onHiatus = true)
+        remote.getValue(1).status shouldBe ON_HOLD
+        sync(onHiatus = false)
+
+        remote.getValue(1).status shouldBe REREADING
+        remote.getValue(1).lastChapterRead shouldBe 11.0
+    }
+
+    @Test
     fun `a status picked while a sync runs isn't put on hold after`() = runTest {
         add(status = READING)
+        var picked = false
 
         holds.sync {
-            val entries = HiatusHolds.Entries(onHiatus = tracks(), others = emptyList())
-            holds.forget(tracks())
+            val entries = entries(onHiatus = !picked)
+            if (!picked) {
+                picked = true
+                holds.pick(local.getValue(1), REREADING)
+            }
             entries
         }
 
+        remote.getValue(1).status shouldBe REREADING
+        holds.getAll().shouldBeEmpty()
+    }
+
+    @Test
+    fun `an entry that is hidden or unlinked while a sync runs is left alone`() = runTest {
+        add(status = READING)
+        var loads = 0
+
+        holds.sync { if (loads++ == 0) entries(onHiatus = true) else HiatusHolds.Entries(emptyList(), emptyList()) }
+
         remote.getValue(1).status shouldBe READING
+        holds.getAll().shouldBeEmpty()
+    }
+
+    @Test
+    fun `both copies of a series from two sources get the status back`() = runTest {
+        add(status = READING)
+        sync(onHiatus = true)
+        val saved = mutableMapOf<Long, Long>()
+        coEvery { upsertTrack.await(any()) } answers { firstArg<Track>().let { saved[it.mangaId] = it.status } }
+        coEvery { tracker.refresh(any()) } answers {
+            val track = firstArg<DbTrack>()
+            track.apply { status = remote.getValue(remote_id).status }
+        }
+        val copies = listOf(local.getValue(1), local.getValue(1).copy(id = 2, mangaId = 2))
+
+        holds.sync { HiatusHolds.Entries(onHiatus = emptyList(), others = copies) }
+
+        saved shouldBe mapOf(1L to READING, 2L to READING)
     }
 
     @Test
@@ -139,24 +208,29 @@ class HiatusHoldsTest {
         val online = remote.toMap()
         coEvery { tracker.refresh(any()) } throws IOException()
 
-        sync(onHiatus = tracks(), others = emptyList())
+        sync(onHiatus = true)
         coVerify(exactly = 1) { val _ = tracker.refresh(any()) }
 
         coEvery { tracker.refresh(any()) } answers { online.getValue(firstArg<DbTrack>().remote_id).toDbTrack() }
-        sync(onHiatus = tracks(), others = emptyList())
+        sync(onHiatus = true)
         remote.values.map { it.status } shouldBe listOf(ON_HOLD, ON_HOLD)
     }
 
     @Test
     fun `a series that is also in the library from a source without the hiatus stays on hold`() = runTest {
         add(status = READING)
-        sync(onHiatus = tracks(), others = tracks())
+        val secondSource = local.getValue(1).copy(id = 2, mangaId = 2)
+
+        holds.sync { HiatusHolds.Entries(onHiatus = tracks(), others = listOf(secondSource)) }
 
         remote.getValue(1).status shouldBe ON_HOLD
     }
 
-    private suspend fun sync(onHiatus: List<Track>, others: List<Track>) {
-        holds.sync { HiatusHolds.Entries(onHiatus, others) }
+    private suspend fun sync(onHiatus: Boolean) = holds.sync { entries(onHiatus) }
+
+    private fun entries(onHiatus: Boolean): HiatusHolds.Entries {
+        val (paused, others) = tracks().partition { onHiatus }
+        return HiatusHolds.Entries(paused, others)
     }
 
     private fun tracks(): List<Track> = local.values.toList()
