@@ -451,8 +451,8 @@ class MangaViewModel(
                         moveMangaToCategory(defaultCategory)
                     }
 
-                    // Automatic 'Default' or no categories
-                    defaultCategoryId == 0L || categories.isEmpty() -> {
+                    // Automatic 'Default'. Without categories there's still a status to choose
+                    defaultCategoryId == 0L -> {
                         val result = updateManga.awaitUpdateFavorite(manga.id, true)
                         if (!result) return@launch
                         moveMangaToCategory(null)

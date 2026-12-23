@@ -10,7 +10,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.history.HistoryScreen
 import eu.kanade.presentation.history.components.HistoryDeleteAllDialog
 import eu.kanade.presentation.history.components.HistoryDeleteDialog
@@ -19,6 +18,7 @@ import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import kotlinx.coroutines.flow.collectLatest
+import mihon.bandit.library.ChangeCategoryDialog
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -77,6 +77,7 @@ fun HistoryTab() {
         }
         is HistoryViewModel.Dialog.ChangeCategory -> {
             ChangeCategoryDialog(
+                manga = listOf(dialog.manga),
                 initialSelection = dialog.initialSelection,
                 onDismissRequest = onDismissRequest,
                 onEditCategories = { navigator.push(CategoryRoute) },

@@ -265,8 +265,8 @@ class BrowseSourceViewModel(
                     changeMangaFavorite(manga)
                 }
 
-                // Automatic 'Default' or no categories
-                defaultCategoryId == 0 || categories.isEmpty() -> {
+                // Automatic 'Default'. Without categories there's still a status to choose
+                defaultCategoryId == 0 -> {
                     moveMangaToCategories(manga)
 
                     changeMangaFavorite(manga)

@@ -20,7 +20,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
-import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.library.DeleteLibraryMangaDialog
 import eu.kanade.presentation.library.LibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryContent
@@ -35,6 +34,7 @@ import eu.kanade.tachiyomi.ui.reader.ReaderActivity
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.launch
 import mihon.bandit.hidden.hideSelectionAction
+import mihon.bandit.library.ChangeCategoryDialog
 import mihon.bandit.library.ReadingSection
 import mihon.bandit.library.hiatusSelectionAction
 import mihon.core.navigation.CategoryRoute
@@ -211,6 +211,7 @@ fun LibraryTab() {
         }
         is LibraryViewModel.Dialog.ChangeCategory -> {
             ChangeCategoryDialog(
+                manga = dialog.manga,
                 initialSelection = dialog.initialSelection,
                 onDismissRequest = onDismissRequest,
                 onEditCategories = {
