@@ -34,12 +34,12 @@ import eu.kanade.presentation.browse.BrowseSourceContent
 import eu.kanade.presentation.browse.MissingSourceScreen
 import eu.kanade.presentation.browse.components.BrowseSourceToolbar
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
-import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel.Listing
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import mihon.bandit.library.ChangeCategoryDialog
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.LocalAssistUrl
 import mihon.core.navigation.LocalNavigator
@@ -272,6 +272,7 @@ fun BrowseSourceScreen(
         }
         is BrowseSourceViewModel.Dialog.ChangeMangaCategory -> {
             ChangeCategoryDialog(
+                manga = listOf(dialog.manga),
                 initialSelection = dialog.initialSelection,
                 onDismissRequest = onDismissRequest,
                 onEditCategories = { navigator.push(CategoryRoute) },

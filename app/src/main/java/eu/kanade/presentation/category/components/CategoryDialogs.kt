@@ -190,8 +190,9 @@ fun ChangeCategoryDialog(
     onDismissRequest: () -> Unit,
     onEditCategories: () -> Unit,
     onConfirm: (List<Long>, List<Long>) -> Unit,
+    header: (@Composable () -> Unit)? = null,
 ) {
-    if (initialSelection.isEmpty()) {
+    if (initialSelection.isEmpty() && header == null) {
         AlertDialog(
             onDismissRequest = onDismissRequest,
             confirmButton = {
@@ -252,6 +253,7 @@ fun ChangeCategoryDialog(
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
             ) {
+                header?.invoke()
                 selection.forEach { checkbox ->
                     val onChange: (CheckboxState<Category>) -> Unit = {
                         val index = selection.indexOf(it)

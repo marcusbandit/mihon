@@ -41,26 +41,38 @@ class ReadingSections(
     private val trackPreferences: TrackPreferences,
     private val hiatusStore: HiatusStore,
     private val hiddenManga: HiddenManga,
+    private val statusPicks: StatusPicks,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) {
 
     data class Inputs(
-        val trackerStatuses: Map</* Manga */ Long, ReadingStatus> = emptyMap(),
-        val categoryStatuses: Map</* Category */ Long, ReadingStatus> = emptyMap(),
+        val stated: StatedStatuses = StatedStatuses(),
         val hiatusRecords: Map</* Manga */ Long, HiatusRecord> = emptyMap(),
         val hiddenIds: Set</* Manga */ Long> = emptySet(),
         val showHidden: Boolean = false,
     )
 
+    /** Every place a status can come from besides read progress. */
+    data class StatedStatuses(
+        val trackers: Map</* Manga */ Long, ReadingStatus> = emptyMap(),
+        val picks: Map</* StatusPicks.key */ String, StatusPick> = emptyMap(),
+        val loggedOutTrackers: Map</* Manga */ Long, ReadingStatus> = emptyMap(),
+        val categories: Map</* Category */ Long, ReadingStatus> = emptyMap(),
+    )
+
     /**
-     * Tracker and category statuses, hiatus records and hidden series for [group]. Collecting it also brings the
-     * hiatus records up to date in the background, for changes made since the last library update, without holding up
-     * the library's first frame.
+     * Stated statuses, hiatus records and hidden series for [group]. Collecting it also brings the hiatus records up to
+     * date in the background, for changes made since the last library update, without holding up the library's first
+     * frame.
      */
     fun subscribe(): Flow<Inputs> {
         return combine(
-            getTracksPerManga.subscribe().map(::trackerStatuses),
-            getCategories.subscribe().map(::categoryStatuses),
+            combine(
+                getTracksPerManga.subscribe(),
+                statusPicks.changes(),
+                getCategories.subscribe(),
+                ::statedStatuses,
+            ),
             hiatusStore.changes(),
             hiddenManga.ids,
             hiddenManga.incognito,
@@ -81,10 +93,9 @@ class ReadingSections(
         if (trackPreferences.autoUpdateTrack.get()) {
             completeOnTrackers(library.filterNot { hiddenManga.isHidden(it.manga) }, tracksPerManga)
         }
-        val trackerStatuses = trackerStatuses(tracksPerManga)
-        val categoryStatuses = categoryStatuses(getCategories.await())
+        val stated = statedStatuses(tracksPerManga, statusPicks.getAll(), getCategories.await())
         val statedStatuses = library
-            .mapNotNull { manga -> statedStatus(manga, trackerStatuses, categoryStatuses)?.let { manga.id to it } }
+            .mapNotNull { manga -> statedStatus(manga, stated)?.let { manga.id to it } }
             .toMap()
         hiatusStore.update { records ->
             ReadingSectionRules.reconcileHiatus(
@@ -117,14 +128,20 @@ class ReadingSections(
     }
 
     suspend fun filter(library: List<LibraryManga>, section: ReadingSection): List<LibraryManga> {
-        val inputs = Inputs(
-            trackerStatuses = trackerStatuses(getTracksPerManga.await()),
-            categoryStatuses = categoryStatuses(getCategories.await()),
-            hiatusRecords = hiatusStore.get(),
-            hiddenIds = hiddenManga.ids.first(),
-        )
+        val inputs = currentInputs().copy(hiddenIds = hiddenManga.ids.first())
         return library.filter { resolve(it, inputs) == section }
     }
+
+    /** The status [manga] shows under when it isn't hidden, whether or not it's in the library. */
+    suspend fun statuses(manga: List<LibraryManga>): List<ReadingStatus?> {
+        val inputs = currentInputs()
+        return manga.map { resolveShown(it, inputs).status }
+    }
+
+    private suspend fun currentInputs() = Inputs(
+        stated = statedStatuses(getTracksPerManga.await(), statusPicks.getAll(), getCategories.await()),
+        hiatusRecords = hiatusStore.get(),
+    )
 
     /**
      * Groups [items] by section as virtual categories, ahead of the manual ones. Every section shows even when empty,
@@ -159,16 +176,18 @@ class ReadingSections(
     private fun resolveShown(manga: LibraryManga, inputs: Inputs): ReadingSection {
         return ReadingSectionRules.resolve(
             manga = manga,
-            statedStatus = statedStatus(manga, inputs.trackerStatuses, inputs.categoryStatuses),
+            statedStatus = statedStatus(manga, inputs.stated),
             hiatus = inputs.hiatusRecords[manga.id],
         )
     }
 
     /** [categories] without the ones named like a reading status, whose entries the sections already show. */
     fun withoutStatusCategories(categories: List<Category>): List<Category> {
-        val statusCategoryIds = categoryStatuses(categories).keys
+        val statusCategoryIds = statusCategoryIds(categories)
         return categories.filterNot { it.id in statusCategoryIds }
     }
+
+    fun statusCategoryIds(categories: List<Category>): Set</* Category */ Long> = categoryStatuses(categories).keys
 
     private fun label(section: ReadingSection): String = when (section) {
         ReadingSection.CaughtUp -> context.getString(R.string.bandit_section_caught_up)
@@ -181,13 +200,26 @@ class ReadingSections(
         ReadingSection.Hidden -> context.getString(R.string.bandit_section_hidden)
     }
 
-    /** A linked tracker decides, and the reader's own category only speaks for entries on no tracker. */
-    private fun statedStatus(
-        manga: LibraryManga,
-        trackerStatuses: Map<Long, ReadingStatus>,
-        categoryStatuses: Map<Long, ReadingStatus>,
-    ): ReadingStatus? {
-        return trackerStatuses[manga.id] ?: ReadingSectionRules.categoryStatus(manga, categoryStatuses)
+    private fun statedStatuses(
+        tracksPerManga: Map<Long, List<Track>>,
+        picks: Map<String, StatusPick>,
+        categories: List<Category>,
+    ) = StatedStatuses(
+        trackers = trackerStatuses(tracksPerManga, loggedIn = true),
+        picks = picks,
+        loggedOutTrackers = trackerStatuses(tracksPerManga, loggedIn = false),
+        categories = categoryStatuses(categories),
+    )
+
+    /**
+     * A linked tracker decides, and the reader's own pick or category only speaks for entries on no tracker. What a
+     * tracker the reader has logged out of last said is out of date, so a pick comes before it.
+     */
+    private fun statedStatus(manga: LibraryManga, stated: StatedStatuses): ReadingStatus? {
+        return stated.trackers[manga.id]
+            ?: ReadingSectionRules.pickedStatus(manga, stated.picks[StatusPicks.key(manga.manga)])
+            ?: stated.loggedOutTrackers[manga.id]
+            ?: ReadingSectionRules.categoryStatus(manga, stated.categories)
     }
 
     /** The categories named like a reading status, such as the reader's own Reading or On Hold. */
@@ -219,17 +251,22 @@ class ReadingSections(
     }
 
     /**
-     * Reads each entry's status from its trackers. With more than one, the tracker with the most chapters read is the
-     * most likely to be current, so it wins. Enhanced trackers are skipped: they mirror read progress rather than say
-     * what the reader intends, and would call every caught up series Completed.
+     * Reads each entry's status from its [loggedIn] trackers, or from the others. With more than one, the tracker with
+     * the most chapters read is the most likely to be current, so it wins. Enhanced trackers are skipped: they mirror
+     * read progress rather than say what the reader intends, and would call every caught up series Completed.
      */
-    private fun trackerStatuses(tracksPerManga: Map<Long, List<Track>>): Map<Long, ReadingStatus> {
+    private fun trackerStatuses(
+        tracksPerManga: Map<Long, List<Track>>,
+        loggedIn: Boolean,
+    ): Map<Long, ReadingStatus> {
+        val trackers = trackerManager.trackers
+            .filter { it.isLoggedIn == loggedIn && it !is EnhancedTracker }
+            .associateBy { it.id }
         return tracksPerManga.mapNotNull { (mangaId, tracks) ->
             tracks
                 .sortedByDescending { it.lastChapterRead }
                 .firstNotNullOfOrNull { track ->
-                    val tracker = trackerManager.get(track.trackerId)?.takeIf { it !is EnhancedTracker }
-                    TrackerStatusNames.statusFor(tracker?.getStatus(track.status))
+                    TrackerStatusNames.statusFor(trackers[track.trackerId]?.getStatus(track.status))
                 }
                 ?.let { mangaId to it }
         }
