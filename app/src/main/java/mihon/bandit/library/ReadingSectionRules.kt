@@ -56,11 +56,11 @@ object ReadingSectionRules {
     }
 
     /**
-     * The status the reader picked for [manga]. Reading on outgrows any but Completed, as it does on a tracker, which
-     * would move the entry to Reading.
+     * The status the reader picked for an entry that now has [readCount] read chapters. Reading on outgrows any but
+     * Completed, as it does on a tracker, which would move the entry to Reading.
      */
-    fun pickedStatus(manga: LibraryManga, pick: StatusPick?): ReadingStatus? {
-        return pick?.status?.takeUnless { it != ReadingStatus.Completed && manga.readCount > pick.readCount }
+    fun pickedStatus(readCount: Long, pick: StatusPick?): ReadingStatus? {
+        return pick?.status?.takeUnless { it != ReadingStatus.Completed && readCount > pick.readCount }
     }
 
     /** Whether [manga] is completed while its tracker, at [trackerStatus], still says it isn't. */

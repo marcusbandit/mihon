@@ -135,10 +135,15 @@ class ReadingSections(
         return library.filter { resolve(it, inputs) == section }
     }
 
-    /** The status [manga] shows under when it isn't hidden, whether or not it's in the library. */
+    /**
+     * The status [manga] shows under when it isn't hidden, whether or not it's in the library. Null in Hiatus, which
+     * holds a series whatever its status, so that any status picked for it takes it out.
+     */
     suspend fun statuses(manga: List<LibraryManga>): List<ReadingStatus?> {
         val inputs = currentInputs()
-        return manga.map { resolveShown(it, inputs).status }
+        return manga.map { entry ->
+            resolveShown(entry, inputs).takeUnless { it == ReadingSection.Hiatus }?.status
+        }
     }
 
     private suspend fun currentInputs() = Inputs(
@@ -230,7 +235,7 @@ class ReadingSections(
      */
     private fun statedStatus(manga: LibraryManga, stated: StatedStatuses): ReadingStatus? {
         return stated.trackers[manga.id]
-            ?: ReadingSectionRules.pickedStatus(manga, stated.picks[StatusPicks.key(manga.manga)])
+            ?: ReadingSectionRules.pickedStatus(manga.readCount, stated.picks[StatusPicks.key(manga.manga)])
             ?: stated.loggedOutTrackers[manga.id]
             ?: ReadingSectionRules.categoryStatus(manga, stated.categories)
     }
