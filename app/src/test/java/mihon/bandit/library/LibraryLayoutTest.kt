@@ -83,6 +83,20 @@ class LibraryLayoutTest {
         updated.start shouldBe "category/Best"
     }
 
+    @Test
+    fun `renaming a category to a deleted one's name doesn't take over its place`() {
+        val layout = LibraryLayout(
+            order = listOf("category/Favourites", "status/Reading", "category/Gone"),
+            start = "category/Gone",
+        )
+        val renamed = favourites.copy(name = "Gone")
+
+        val updated = layout.rename(favourites, "Gone")
+
+        pages(updated, listOf(caughtUp, behind, renamed)) shouldBe listOf(renamed, caughtUp, behind)
+        updated.start shouldBe ""
+    }
+
     private fun pages(layout: LibraryLayout, categories: List<Category>) = layout.tabs(categories).flatMap {
         it.categories
     }

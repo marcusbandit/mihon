@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import mihon.bandit.hidden.HiddenManga
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.domain.category.interactor.GetCategories
@@ -25,12 +27,14 @@ import kotlin.time.Duration.Companion.seconds
 @ContributesIntoMap(AppScope::class, binding = binding<ViewModel>())
 class LibraryTabsViewModel(
     @AppCoroutineScope private val appScope: CoroutineScope,
-    getCategories: GetCategories,
+    private val getCategories: GetCategories,
     hiddenManga: HiddenManga,
     private val layoutStore: LibraryLayoutStore,
     private val readingSections: ReadingSections,
     private val reorderCategory: ReorderCategory,
 ) : ViewModel() {
+
+    private val reorderMutex = Mutex()
 
     val state: StateFlow<State?> = combine(
         getCategories.subscribe(),
@@ -54,11 +58,17 @@ class LibraryTabsViewModel(
         val allTabs = state.value?.allTabs ?: return
         layoutStore.update { it.arrange(shown = tabs, all = allTabs) }
 
-        val categories = tabs.flatMap { it.categories }.filter { it.id > 0L }
-        if (categories == categories.sortedBy { it.order }) return
         appScope.launch {
-            categories.forEachIndexed { index, category -> val _ = reorderCategory.await(category, index) }
+            reorderMutex.withLock { reorderCategories() }
         }
+    }
+
+    /** Puts the reader's categories in the order of the layout as it is now, which an earlier drop may not have seen. */
+    private suspend fun reorderCategories() {
+        val current = getCategories.await().filterNot { it.isSystemCategory }
+        val arranged = layoutStore.get().tabs(current).flatMap { it.categories }
+        if (arranged == current) return
+        arranged.forEachIndexed { index, category -> val _ = reorderCategory.await(category, index) }
     }
 
     fun setStart(key: String) {
