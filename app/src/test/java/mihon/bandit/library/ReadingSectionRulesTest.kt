@@ -25,6 +25,11 @@ class ReadingSectionRulesTest {
     }
 
     @Test
+    fun `an entry whose chapters haven't been fetched is behind rather than caught up`() {
+        resolve(libraryManga(total = 0, read = 0), statedStatus = ReadingStatus.Reading) shouldBe ReadingSection.Behind
+    }
+
+    @Test
     fun `fully read entries of a finished series are completed`() {
         resolve(libraryManga(total = 10, read = 10, status = MangaStatus.Completed)) shouldBe ReadingSection.Completed
         resolve(libraryManga(total = 10, read = 10, status = MangaStatus.Cancelled)) shouldBe ReadingSection.Completed
@@ -60,6 +65,19 @@ class ReadingSectionRulesTest {
 
         resolve(unstarted, statedStatus = categoryStatus(unstarted)) shouldBe ReadingSection.PlanToRead
         resolve(started, statedStatus = categoryStatus(started)) shouldBe ReadingSection.Behind
+    }
+
+    @Test
+    fun `a picked status holds until the reader reads on`() {
+        val pick = StatusPick(ReadingStatus.OnHold, readCount = 4)
+        val completed = StatusPick(ReadingStatus.Completed, readCount = 4)
+        val untouched = libraryManga(total = 10, read = 4)
+        val readOn = libraryManga(total = 10, read = 5)
+
+        ReadingSectionRules.pickedStatus(untouched, pick) shouldBe ReadingStatus.OnHold
+        ReadingSectionRules.pickedStatus(readOn, pick) shouldBe null
+        ReadingSectionRules.pickedStatus(readOn, completed) shouldBe ReadingStatus.Completed
+        ReadingSectionRules.pickedStatus(untouched, pick = null) shouldBe null
     }
 
     @Test

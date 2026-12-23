@@ -21,6 +21,10 @@ updates itself from this repo's releases.
   no other section or category. Outside incognito mode it's also missing from search, Updates, History, Upcoming and the
   migration list, and it never shows in the widget or in library update notifications. Reading it saves its progress,
   but not its history, and doesn't update trackers. Its new chapters aren't downloaded automatically.
+- The heart asks for a reading status first, above your own categories. The status goes to the series' trackers. A
+  series on no tracker is looked up on the ones you're logged in to, and added there when exactly one result has its
+  title. Otherwise the app keeps the status itself until you link a tracker, which then gets it, or until you read on.
+  Long-press the heart to change it later. Series added in incognito mode go to Hidden and get no status.
 - An extension's page has a switch, shown in incognito mode, that hides the extension outside it. It and its sources are
   then missing from Browse, the extension list, global search, migration and extension updates.
 - While a series has downloads, the download menu on its page starts with an entry that deletes them all, queued ones
@@ -70,5 +74,7 @@ somewhere safe outside the repo; GitHub can't hand a secret back.
   Statistics, can turn up as a duplicate when you add a similar title, and shows in the download queue and its
   notifications while one of its chapters downloads.
 - Hiding an extension doesn't hide the series you added from it; hide those themselves.
+- The heart asks only while Settings > Library > Default category is Always ask. With a default category set, it adds
+  the series there without asking.
 - The fork's strings live in `app/src/main/res/values/strings_bandit.xml` rather than the i18n module, and its
   changes are listed here and in release notes rather than in `CHANGELOG.md`, so rebases don't conflict there.

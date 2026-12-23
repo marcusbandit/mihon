@@ -85,6 +85,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.Serializable
 import logcat.LogPriority
 import mihon.app.di.appGraph
+import mihon.bandit.library.SetReadingStatus
 import mihon.core.metro.AppCoroutineScope
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.Navigator
@@ -809,6 +810,7 @@ class TrackerSearchViewModel(
     @Assisted private val trackerId: Long,
     @AppCoroutineScope private val appScope: CoroutineScope,
     trackerManager: TrackerManager,
+    private val setReadingStatus: SetReadingStatus,
 ) : ViewModel() {
 
     val state: StateFlow<TrackerSearchViewModel.State>
@@ -864,7 +866,10 @@ class TrackerSearchViewModel(
     }
 
     fun registerTracking(item: TrackSearch) {
-        appScope.launch { tracker.register(item, mangaId) }
+        appScope.launch {
+            tracker.register(item, mangaId)
+            setReadingStatus.onLinked(mangaId)
+        }
     }
 
     fun updateSelection(selected: TrackSearch) {

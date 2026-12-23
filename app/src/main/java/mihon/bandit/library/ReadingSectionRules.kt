@@ -55,6 +55,14 @@ object ReadingSectionRules {
             ?.takeUnless { it == ReadingStatus.PlanToRead && manga.hasStarted }
     }
 
+    /**
+     * The status the reader picked for [manga]. Reading on outgrows any but Completed, as it does on a tracker, which
+     * would move the entry to Reading.
+     */
+    fun pickedStatus(manga: LibraryManga, pick: StatusPick?): ReadingStatus? {
+        return pick?.status?.takeUnless { it != ReadingStatus.Completed && manga.readCount > pick.readCount }
+    }
+
     /** Whether [manga] is completed while its tracker, at [trackerStatus], still says it isn't. */
     fun isAheadOfTracker(manga: LibraryManga, trackerStatus: ReadingStatus?): Boolean {
         return progressStatus(manga) == ReadingStatus.Completed && trackerStatus in outgrownTrackerStatuses
@@ -69,7 +77,8 @@ object ReadingSectionRules {
         return when (status(manga, statedStatus)) {
             ReadingStatus.Reading -> when {
                 isPausedForHiatus(manga, hiatus) -> ReadingSection.Hiatus
-                manga.unreadCount > 0L -> ReadingSection.Behind
+                // One added from a list of its source has no chapters until it's first opened or updated
+                manga.unreadCount > 0L || manga.totalChapters == 0L -> ReadingSection.Behind
                 else -> ReadingSection.CaughtUp
             }
             ReadingStatus.PlanToRead -> ReadingSection.PlanToRead
