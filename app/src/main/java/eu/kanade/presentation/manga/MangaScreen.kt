@@ -62,6 +62,9 @@ import eu.kanade.tachiyomi.source.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.manga.ChapterList
 import eu.kanade.tachiyomi.ui.manga.MangaViewModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import mihon.bandit.progress.TrackerMarkListItem
+import mihon.bandit.progress.rememberMarkedChapters
+import mihon.bandit.progress.scrollToTrackerMarkAction
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.domain.chapter.model.Chapter
@@ -265,13 +268,15 @@ private fun MangaScreenSmallImpl(
 ) {
     val chapterListState = rememberLazyListState()
 
-    val (chapters, listItem, isAnySelected) = remember(state) {
+    val (chapters, chapterListItems, isAnySelected) = remember(state) {
         Triple(
             first = state.processedChapters,
             second = state.chapterListItems,
             third = state.isAnySelected,
         )
     }
+
+    val listItem = rememberMarkedChapters(chapterListItems, state.manga.sortDescending())
 
     BackHandler(enabled = isAnySelected) {
         onAllChapterSelected(false)
@@ -304,6 +309,7 @@ private fun MangaScreenSmallImpl(
                 onClickRefresh = onRefresh,
                 onClickMigrate = onMigrateClicked,
                 onClickEditNotes = onEditNotesClicked,
+                trackerMarkAction = scrollToTrackerMarkAction(listItem, chapterListState),
                 actionModeCounter = state.selectedChapters.size,
                 onCancelActionMode = { onAllChapterSelected(false) },
                 onSelectAll = { onAllChapterSelected(true) },
@@ -500,7 +506,7 @@ fun MangaScreenLargeImpl(
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
 
-    val (chapters, listItem, isAnySelected) = remember(state) {
+    val (chapters, chapterListItems, isAnySelected) = remember(state) {
         Triple(
             first = state.processedChapters,
             second = state.chapterListItems,
@@ -512,6 +518,8 @@ fun MangaScreenLargeImpl(
     var topBarHeight by remember { mutableIntStateOf(0) }
 
     val chapterListState = rememberLazyListState()
+
+    val listItem = rememberMarkedChapters(chapterListItems, state.manga.sortDescending())
 
     BackHandler(enabled = isAnySelected) {
         onAllChapterSelected(false)
@@ -531,6 +539,7 @@ fun MangaScreenLargeImpl(
                 onClickRefresh = onRefresh,
                 onClickMigrate = onMigrateClicked,
                 onClickEditNotes = onEditNotesClicked,
+                trackerMarkAction = scrollToTrackerMarkAction(listItem, chapterListState),
                 onCancelActionMode = { onAllChapterSelected(false) },
                 actionModeCounter = state.selectedChapters.size,
                 onSelectAll = { onAllChapterSelected(true) },
@@ -736,6 +745,7 @@ private fun LazyListScope.sharedChapterItems(
         key = { item ->
             when (item) {
                 is ChapterList.MissingCount -> "missing-count-${item.id}"
+                is ChapterList.TrackerMark -> "tracker-mark"
                 is ChapterList.Item -> "chapter-${item.id}"
             }
         },
@@ -746,6 +756,9 @@ private fun LazyListScope.sharedChapterItems(
         when (item) {
             is ChapterList.MissingCount -> {
                 MissingChapterCountListItem(count = item.count)
+            }
+            is ChapterList.TrackerMark -> {
+                TrackerMarkListItem(item.progress)
             }
             is ChapterList.Item -> {
                 MangaChapterListItem(

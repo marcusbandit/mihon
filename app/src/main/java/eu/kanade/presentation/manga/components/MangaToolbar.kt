@@ -38,6 +38,7 @@ fun MangaToolbar(
     onClickRefresh: () -> Unit,
     onClickMigrate: (() -> Unit)?,
     onClickEditNotes: () -> Unit,
+    trackerMarkAction: AppBar.AppBarAction?,
 
     // For action mode
     actionModeCounter: Int,
@@ -94,6 +95,7 @@ fun MangaToolbar(
                         )
                         return@buildList
                     }
+                    if (trackerMarkAction != null) add(trackerMarkAction)
                     if (onClickDownload != null) {
                         add(
                             AppBar.Action(

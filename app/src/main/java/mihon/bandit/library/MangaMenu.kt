@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import mihon.bandit.downloads.DeleteDownloads
 import mihon.bandit.hidden.hideSelectionAction
+import mihon.bandit.progress.ProvideTrackerProgress
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import kotlin.time.Duration.Companion.seconds
 
@@ -31,7 +32,7 @@ val LocalMangaOnHiatus = compositionLocalOf { false }
 
 /**
  * Gives the manga screen in [content] the fork's entries in its overflow and download menus, and tells it whether the
- * manga is in Hiatus. The overflow entries only show while the manga is in the library.
+ * manga is in Hiatus and how far its tracker is. The overflow entries only show while the manga is in the library.
  */
 @Composable
 fun MangaMenu(mangaId: Long, content: @Composable () -> Unit) {
@@ -47,7 +48,9 @@ fun MangaMenu(mangaId: Long, content: @Composable () -> Unit) {
         LocalMangaMenuActions provides actions,
         LocalMangaOnHiatus provides (mangaId in hiatusIds),
     ) {
-        DeleteDownloads(mangaId, content)
+        DeleteDownloads(mangaId) {
+            ProvideTrackerProgress(mangaId, content)
+        }
     }
 }
 
