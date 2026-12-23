@@ -58,9 +58,15 @@ data class LibraryLayout(val order: List<String> = emptyList(), val start: Strin
     fun rename(from: Category, name: String): LibraryLayout {
         val oldKey = pageKey(from)
         val newKey = pageKey(from.copy(name = name))
+        if (newKey == oldKey) return this
+        // A deleted category that had the new name may have left its place behind
         return copy(
-            order = order.map { if (it == oldKey) newKey else it },
-            start = if (start == oldKey) newKey else start,
+            order = order.filterNot { it == newKey }.map { if (it == oldKey) newKey else it },
+            start = when (start) {
+                oldKey -> newKey
+                newKey -> ""
+                else -> start
+            },
         )
     }
 
@@ -98,6 +104,8 @@ class LibraryLayoutStore(
     )
 
     fun changes(): Flow<LibraryLayout> = preference.changes()
+
+    fun get(): LibraryLayout = preference.get()
 
     @Synchronized
     fun update(transform: (LibraryLayout) -> LibraryLayout) {
