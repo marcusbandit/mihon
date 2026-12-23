@@ -42,6 +42,7 @@ class ReadingSections(
     private val hiatusStore: HiatusStore,
     private val hiddenManga: HiddenManga,
     private val statusPicks: StatusPicks,
+    private val layoutStore: LibraryLayoutStore,
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) {
 
@@ -50,6 +51,7 @@ class ReadingSections(
         val hiatusRecords: Map</* Manga */ Long, HiatusRecord> = emptyMap(),
         val hiddenIds: Set</* Manga */ Long> = emptySet(),
         val showHidden: Boolean = false,
+        val layout: LibraryLayout = LibraryLayout(),
     )
 
     /** Every place a status can come from besides read progress. */
@@ -61,9 +63,9 @@ class ReadingSections(
     )
 
     /**
-     * Stated statuses, hiatus records and hidden series for [group]. Collecting it also brings the hiatus records up to
-     * date in the background, for changes made since the last library update, without holding up the library's first
-     * frame.
+     * Stated statuses, hiatus records, hidden series and the reader's layout for [group]. Collecting it also brings
+     * the hiatus records up to date in the background, for changes made since the last library update, without holding
+     * up the library's first frame.
      */
     fun subscribe(): Flow<Inputs> {
         return combine(
@@ -76,6 +78,7 @@ class ReadingSections(
             hiatusStore.changes(),
             hiddenManga.ids,
             hiddenManga.incognito,
+            layoutStore.changes(),
             ::Inputs,
         )
             .onStart { appScope.launch { reconcile() } }
@@ -144,9 +147,8 @@ class ReadingSections(
     )
 
     /**
-     * Groups [items] by section as virtual categories, ahead of the manual ones. Every section shows even when empty,
-     * since the library addresses its pages by index and a section coming and going would move the reader elsewhere.
-     * Only Hidden comes and goes, with incognito mode.
+     * Groups [items] by section as virtual categories. Every section shows even when empty, so they don't come and go
+     * as the reader moves along. Only Hidden does, with incognito mode.
      */
     fun group(
         items: List<LibraryItem>,
@@ -154,18 +156,29 @@ class ReadingSections(
         categories: List<Category>,
     ): Map<Category, List</* LibraryItem */ Long>> {
         val itemsBySection = items.groupBy({ resolve(it.libraryManga, inputs) }, { it.id })
+        return sectionCategories(categories)
+            .associateWith { itemsBySection[ReadingSection.fromCategoryId(it.id)].orEmpty() }
+            .filterKeys { it.id != ReadingSection.Hidden.categoryId || inputs.showHidden }
+    }
+
+    /** Every section as a virtual category, with the display settings of the default one among [categories]. */
+    fun sectionCategories(categories: List<Category>): List<Category> {
         val flags = categories.find { it.isSystemCategory }?.flags ?: 0L
-        return ReadingSection.entries
-            .filter { it != ReadingSection.Hidden || inputs.showHidden }
-            .associate { section ->
-                val category = Category(
-                    id = section.categoryId,
-                    name = label(section),
-                    order = section.ordinal.toLong(),
-                    flags = flags,
-                )
-                category to itemsBySection[section].orEmpty()
-            }
+        return ReadingSection.entries.map { section ->
+            Category(
+                id = section.categoryId,
+                name = label(section),
+                order = section.ordinal.toLong(),
+                flags = flags,
+            )
+        }
+    }
+
+    /** [groups] in the order the reader arranged the library in. */
+    fun <T : Any> arrange(groups: Map<Category, T>, layout: LibraryLayout): Map<Category, T> {
+        return layout.tabs(groups.keys)
+            .flatMap { it.categories }
+            .associateWith { groups.getValue(it) }
     }
 
     private fun resolve(manga: LibraryManga, inputs: Inputs): ReadingSection {

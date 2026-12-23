@@ -21,6 +21,9 @@ updates itself from this repo's releases.
   no other section or category. Outside incognito mode it's also missing from search, Updates, History, Upcoming and the
   migration list, and it never shows in the widget or in library update notifications. Reading it saves its progress,
   but not its history, and doesn't update trackers. Its new chapters aren't downloaded automatically.
+- Settings > Library > Library tabs orders the tabs. Every status and every category can go anywhere, such as a category
+  before Reading, and the button on Reading and On hold swaps the two sections inside. It also picks the start tab, such
+  as Reading > Behind, that the library opens on.
 - The heart asks for a reading status first, above your own categories. The status goes to the series' trackers. A
   series on no tracker is looked up on the ones you're logged in to, and added there when exactly one result has its
   title. Otherwise the app keeps the status itself until you link a tracker, which then gets it, or until you read on.

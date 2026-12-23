@@ -111,8 +111,8 @@ class LibraryViewModel(
 
     private val dialog = MutableStateFlow<Dialog?>(null)
 
-    // The library opens on its first section, Reading > Caught up
-    private val activeCategoryIndex = MutableStateFlow(0)
+    // Null until a page is shown, which is the start tab the reader chose
+    private val activeCategoryIndex = MutableStateFlow<Int?>(null)
 
     private val displayPreferences = combine(
         libraryPreferences.categoryTabs.changes(),
@@ -185,10 +185,15 @@ class LibraryViewModel(
             // An empty default category would give away that its entries are hidden
             val showSystemCategory = data.showSystemCategory &&
                 (hiddenFavorites.none(::isUncategorized) || shownFavorites.any(::isUncategorized))
+            val groupedFavorites = readingSections.arrange(
+                sections + shownFavorites.applyGrouping(ownCategories, showSystemCategory),
+                sectionInputs.layout,
+            )
             Library(
                 data = data,
-                groupedFavorites = (sections + shownFavorites.applyGrouping(ownCategories, showSystemCategory))
+                groupedFavorites = groupedFavorites
                     .applySort(data.favoritesById, data.tracksMap, data.loggedInTrackerIds),
+                startPage = sectionInputs.layout.startPage(groupedFavorites.keys),
             )
         }
         .flowOn(Dispatchers.Default)
@@ -209,7 +214,7 @@ class LibraryViewModel(
             showMangaContinueButton = display.showMangaContinueButton,
             dialog = dialog,
             libraryData = library?.data ?: LibraryData(),
-            activeCategoryIndex = activeCategoryIndex,
+            activeCategoryIndex = activeCategoryIndex ?: library?.startPage ?: 0,
             groupedFavorites = library?.groupedFavorites.orEmpty(),
         )
     }
@@ -224,6 +229,7 @@ class LibraryViewModel(
     private data class Library(
         val data: LibraryData,
         val groupedFavorites: Map<Category, List</* LibraryItem */ Long>>,
+        val startPage: Int,
     )
 
     private fun List<LibraryItem>.applyFilters(
