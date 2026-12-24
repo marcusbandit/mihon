@@ -29,6 +29,8 @@ import eu.kanade.tachiyomi.ui.updates.UpdatesViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import mihon.bandit.updates.rememberUpdatesListState
+import mihon.bandit.updates.updateRows
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.CalendarMonth
 import mihon.icons.materialsymbols.rounded.FilterList
@@ -131,13 +133,14 @@ fun UpdateScreen(
                             )
                         }
                     } else {
+                        val listState = rememberUpdatesListState(state.items, hasActiveFilters)
                         FastScrollLazyColumn(
                             contentPadding = contentPadding,
                         ) {
                             updatesLastUpdatedItem(lastUpdated)
 
-                            updatesUiItems(
-                                uiModels = state.getUiModel(),
+                            updateRows(
+                                state = listState,
                                 selectionMode = state.selectionMode,
                                 onUpdateSelected = onUpdateSelected,
                                 onClickCover = onClickCover,
