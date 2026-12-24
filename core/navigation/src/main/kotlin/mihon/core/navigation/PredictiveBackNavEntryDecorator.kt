@@ -46,10 +46,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -116,13 +118,18 @@ fun predictiveBackPop(): ContentTransform {
  * Moves the screens of a back gesture like the system does when going back to the home screen: the leaving one
  * shrinks toward the side and follows the finger over the dimmed previous one, then drops away once the gesture
  * finishes. Needs [predictiveBackPop] as the predictive pop transition of the [NavigatorDisplay] showing [navigator].
+ * The routes [isEnabled] refuses leave with a transition of their own.
  */
 @Composable
-fun <T : Any> rememberPredictiveBackNavEntryDecorator(navigator: Navigator): NavEntryDecorator<T> {
+fun <T : Any> rememberPredictiveBackNavEntryDecorator(
+    navigator: Navigator,
+    isEnabled: (NavKey) -> Boolean = { true },
+): NavEntryDecorator<T> {
     val gestures = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher.transitionState
+    val currentIsEnabled = rememberUpdatedState(isEnabled)
     return remember(gestures, navigator) {
         NavEntryDecorator { entry ->
-            PredictiveBack(gestures, navigator) { entry.Content() }
+            PredictiveBack(gestures, navigator, currentIsEnabled) { entry.Content() }
         }
     }
 }
@@ -161,6 +168,7 @@ private suspend fun settle(motion: GestureMotion, transition: Transition<EnterEx
 private fun PredictiveBack(
     gestures: StateFlow<NavigationEventTransitionState>,
     navigator: Navigator,
+    isEnabled: State<(NavKey) -> Boolean>,
     content: @Composable () -> Unit,
 ) {
     val transition = LocalNavAnimatedContentScope.current.transition
@@ -176,6 +184,7 @@ private fun PredictiveBack(
                     motion.reset()
                 }
                 if (motion.event == null) {
+                    if (!isEnabled.value(navigator.current)) return@collect
                     val closing = transition.targetState == EnterExitState.PostExit
                     val entering = transition.currentState == EnterExitState.PreEnter &&
                         transition.targetState == EnterExitState.Visible

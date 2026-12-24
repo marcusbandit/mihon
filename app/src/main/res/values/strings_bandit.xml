@@ -16,4 +16,9 @@
     <string name="bandit_delete_downloads">Delete all downloads</string>
     <string name="bandit_delete_downloads_confirm">Delete all downloads for this series?</string>
     <string name="bandit_scroll_to_progress">Scroll to tracker progress</string>
+    <string name="bandit_read_of_total">%1$d of %2$d</string>
+    <plurals name="bandit_read_count">
+        <item quantity="one">%1$d read</item>
+        <item quantity="other">%1$d read</item>
+    </plurals>
 </resources>
