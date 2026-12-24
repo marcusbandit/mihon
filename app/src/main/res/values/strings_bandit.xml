@@ -21,4 +21,6 @@
         <item quantity="one">%1$d read</item>
         <item quantity="other">%1$d read</item>
     </plurals>
+    <string name="bandit_chapters_two">Chapters %1$s and %2$s</string>
+    <string name="bandit_chapters_range">Chapters %1$s to %2$s</string>
 </resources>

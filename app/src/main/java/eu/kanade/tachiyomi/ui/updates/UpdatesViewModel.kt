@@ -274,12 +274,11 @@ class UpdatesViewModel(
                     }
                 }
                 ChapterDownloadAction.START_NOW -> {
-                    val chapterId = items.singleOrNull()?.update?.chapterId ?: return@launch
-                    startDownloadingNow(chapterId)
+                    // Each goes to the front of the queue, so the first chapter goes last
+                    items.asReversed().forEach { startDownloadingNow(it.update.chapterId) }
                 }
                 ChapterDownloadAction.CANCEL -> {
-                    val chapterId = items.singleOrNull()?.update?.chapterId ?: return@launch
-                    cancelDownload(chapterId)
+                    items.forEach { cancelDownload(it.update.chapterId) }
                 }
                 ChapterDownloadAction.DELETE -> {
                     deleteChapters(items)

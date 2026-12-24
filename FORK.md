@@ -43,6 +43,8 @@ updates itself from this repo's releases.
   into one row, unless a filter is on.
 - A card above the library's covers goes on with the series you last read, while it has something left to read. It
   scrolls away with the covers.
+- Updates come in one card per day, with a series' new chapters in one row. The arrow lists them one by one. What you've
+  read folds into one row at the end of its day, unless a filter is on.
 - On phones the tab bar floats over the page. A cover you tap grows into its series' page and shrinks back when you
   leave.
 - Covers show their titles below them unless you pick another display mode.
@@ -54,7 +56,9 @@ updates itself from this repo's releases.
 
 The fork is a short stack of commits on top of upstream `main`. New code lives under `mihon/bandit/` in `app` and
 `domain` and in the fork's resources, and upstream files carry only small hooks into it. Keep it that way: each new
-feature as its own commits, touching as few upstream lines as it can.
+feature as its own commits, touching as few upstream lines as it can. Upstream's composables for the series page's
+header and chapter rows, the library's tabs and the updates list stay in place unused, so its changes to them don't
+conflict.
 
 `.github/workflows/bandit-sync.yml` runs every Monday, on demand and on every push to `main`. It rebases the fork onto
 upstream `main` and force pushes the result. A clean rebase is built, signed and published as a release tagged
