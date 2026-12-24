@@ -1,5 +1,6 @@
 package mihon.bandit.library
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import mihon.bandit.ui.LocalAppBarButtonColor
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Refresh
 import tachiyomi.domain.category.model.Category
@@ -61,6 +63,7 @@ internal fun UpdateLibraryButton(categories: List<Category>, onUpdate: (List<Cat
             .minimumInteractiveComponentSize()
             .size(IconButtonTokens.StateLayerSize)
             .clip(CircleShape)
+            .background(LocalAppBarButtonColor.current)
             .combinedClickable(
                 enabled = categories.isNotEmpty(),
                 role = Role.Button,
