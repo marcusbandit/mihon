@@ -5,6 +5,7 @@ updates itself from this repo's releases.
 
 ## What it changes
 
+- The app has its own name and icon, so it can't be mistaken for an official Mihon build.
 - The library opens on automatic sections built from reading status, ahead of the manual categories: Reading (Caught up,
   Behind), Plan to read, Completed, On hold (On hold, Hiatus) and Dropped. A linked tracker's status decides the
   section. For a series on no tracker, your own category does when it is named like a section, such as Reading or On
@@ -76,6 +77,7 @@ somewhere safe outside the repo; GitHub can't hand a secret back.
 
 - Tracker logins use Mihon's redirect links, so with Mihon installed too, Android asks which app should finish the
   login. Pick Itadaki.
+- Pictures saved since the app was renamed go to `Pictures/Itadaki`. Earlier ones stay in `Pictures/Mihon Bandit`.
 - Release builds keep upstream's version code, since upstream's data migrations are keyed on it, and only the
   version name carries the fork's release number. Android installs an update with an equal version code.
 - Outside incognito mode, a hidden series still says it's in the library when you find it in its source, counts in

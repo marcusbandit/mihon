@@ -10,7 +10,7 @@ comes with no sources and hosts no content.
 
 - **Install:** get the APK from [Releases](https://github.com/marcusbandit/mihon/releases). It installs next to Mihon
   and updates itself.
-- **Problems:** open an [issue here](https://github.com/marcusbandit/mihon/issues), not with Mihon.
+- **Problems:** open a [blank issue here](https://github.com/marcusbandit/mihon/issues/new), not with Mihon.
 - **The original app:** [mihon.app](https://mihon.app)
 
 ## License
