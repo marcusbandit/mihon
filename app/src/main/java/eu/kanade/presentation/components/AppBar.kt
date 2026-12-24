@@ -15,6 +15,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -54,6 +55,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.drop
+import mihon.bandit.ui.LocalAppBarTitleStyle
+import mihon.bandit.ui.appBarButtonColors
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
@@ -139,7 +142,7 @@ fun AppBar(
         TopAppBar(
             navigationIcon = {
                 if (isActionMode) {
-                    IconButton(onClick = onCancelActionMode) {
+                    IconButton(onClick = onCancelActionMode, colors = appBarButtonColors()) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Close,
                             contentDescription = stringResource(MR.strings.action_cancel),
@@ -147,7 +150,7 @@ fun AppBar(
                     }
                 } else {
                     navigateUp?.let {
-                        IconButton(onClick = it) {
+                        IconButton(onClick = it, colors = appBarButtonColors()) {
                             UpIcon(navigationIcon = navigationIcon)
                         }
                     }
@@ -175,6 +178,7 @@ fun AppBarTitle(
         title?.let {
             Text(
                 text = it,
+                style = LocalAppBarTitleStyle.current ?: LocalTextStyle.current,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -213,6 +217,7 @@ fun AppBarActions(
             IconButton(
                 onClick = it.onClick,
                 enabled = it.enabled,
+                colors = appBarButtonColors(),
             ) {
                 Icon(
                     imageVector = it.icon,
@@ -237,6 +242,7 @@ fun AppBarActions(
         ) {
             IconButton(
                 onClick = { showMenu = !showMenu },
+                colors = appBarButtonColors(),
             ) {
                 Icon(
                     MaterialSymbols.Rounded.MoreVert,
@@ -381,6 +387,7 @@ fun SearchToolbar(
                     ) {
                         IconButton(
                             onClick = onClick,
+                            colors = appBarButtonColors(),
                         ) {
                             Icon(
                                 MaterialSymbols.Rounded.Search,
@@ -405,6 +412,7 @@ fun SearchToolbar(
                                 onClick()
                                 focusRequester.requestFocus()
                             },
+                            colors = appBarButtonColors(),
                         ) {
                             Icon(
                                 MaterialSymbols.Rounded.Close,

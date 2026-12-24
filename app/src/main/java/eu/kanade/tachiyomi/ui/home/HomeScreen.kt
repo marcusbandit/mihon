@@ -5,6 +5,7 @@ import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,9 +19,11 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +50,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
+import mihon.bandit.ui.FloatingTabBarItem
+import mihon.bandit.ui.FloatingTabBarLayout
+import mihon.bandit.ui.MainTabStyle
 import mihon.core.navigation.DownloadQueueRoute
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
@@ -143,19 +149,21 @@ fun HomeScreen() {
     val navigationSuiteType = if (tabletUi) {
         NavigationSuiteType.NavigationRail
     } else {
-        NavigationSuiteType.NavigationBar
+        NavigationSuiteType.None
     }
     val navigationSuiteState = rememberNavigationSuiteScaffoldState()
     LaunchedEffect(navigationSuiteState, tabletUi) {
         if (tabletUi) navigationSuiteState.show()
     }
 
+    var isFloatingBarVisible by remember { mutableStateOf(true) }
     ResultEffect<ShowBottomNavEvent> {
         if (tabletUi || it.visible) {
             navigationSuiteState.show()
         } else {
             navigationSuiteState.hide()
         }
+        isFloatingBarVisible = it.visible
     }
 
     NavigationSuiteScaffold(
@@ -171,41 +179,49 @@ fun HomeScreen() {
         },
     ) {
         val tabStateHolder = rememberSaveableStateHolder()
-        NavigatorDisplay(
-            navigator = tabNavigator,
-            entryDecorators = listOf(
-                remember(tabStateHolder) {
-                    NavEntryDecorator { entry ->
-                        tabStateHolder.SaveableStateProvider(entry.contentKey) { entry.Content() }
-                    }
-                },
-                rememberPredictiveBackNavEntryDecorator(tabNavigator),
-            ),
-            transitionSpec = { spec },
-            popTransitionSpec = { spec },
-            predictivePopTransitionSpec = { predictiveBackPop() },
-            entryProvider = entryProvider {
-                entry<TopLevelRoute.Library> {
-                    LibraryTab()
-                }
+        FloatingTabBarLayout(
+            hasBar = !tabletUi,
+            isBarVisible = !tabletUi && isFloatingBarVisible,
+            bar = { TABS.fastForEach { FloatingTabBarItem(it, tabNavigator) } },
+        ) {
+            MainTabStyle {
+                NavigatorDisplay(
+                    navigator = tabNavigator,
+                    entryDecorators = listOf(
+                        remember(tabStateHolder) {
+                            NavEntryDecorator { entry ->
+                                tabStateHolder.SaveableStateProvider(entry.contentKey) { entry.Content() }
+                            }
+                        },
+                        rememberPredictiveBackNavEntryDecorator(tabNavigator),
+                    ),
+                    transitionSpec = { spec },
+                    popTransitionSpec = { spec },
+                    predictivePopTransitionSpec = { predictiveBackPop() },
+                    entryProvider = entryProvider {
+                        entry<TopLevelRoute.Library> {
+                            LibraryTab()
+                        }
 
-                entry<TopLevelRoute.Updates> {
-                    UpdatesTab()
-                }
+                        entry<TopLevelRoute.Updates> {
+                            UpdatesTab()
+                        }
 
-                entry<TopLevelRoute.History> {
-                    HistoryTab()
-                }
+                        entry<TopLevelRoute.History> {
+                            HistoryTab()
+                        }
 
-                entry<TopLevelRoute.Browse> {
-                    BrowseTab()
-                }
+                        entry<TopLevelRoute.Browse> {
+                            BrowseTab()
+                        }
 
-                entry<TopLevelRoute.More> {
-                    MoreTab()
-                }
-            },
-        )
+                        entry<TopLevelRoute.More> {
+                            MoreTab()
+                        }
+                    },
+                )
+            }
+        }
     }
 
     ResultEffect<TabEvent> {
@@ -234,20 +250,25 @@ fun HomeScreen() {
 }
 
 @Composable
-private fun NavigationSuiteItem(
-    tab: TopLevelRoute,
-    tabNavigator: Navigator,
-    navigationSuiteType: NavigationSuiteType,
-) {
-    val resultEventBus = LocalResultEventBus.current
+private fun RowScope.FloatingTabBarItem(tab: TopLevelRoute, tabNavigator: Navigator) {
     val selected = tabNavigator.current == tab
     val options = tab.options(selected)
 
-    NavigationSuiteItem(
-        navigationSuiteType = navigationSuiteType,
+    FloatingTabBarItem(
         selected = selected,
-        onClick = {
-            if (!selected) {
+        title = options.title,
+        icon = options.icon,
+        badge = tabBadge(tab),
+        onClick = rememberTabClick(tab, tabNavigator),
+    )
+}
+
+@Composable
+private fun rememberTabClick(tab: TopLevelRoute, tabNavigator: Navigator): () -> Unit {
+    val resultEventBus = LocalResultEventBus.current
+    return remember(tab, tabNavigator, resultEventBus) {
+        {
+            if (tabNavigator.current != tab) {
                 tabNavigator.replaceAll(tab)
             } else {
                 resultEventBus.sendResult(
@@ -255,7 +276,23 @@ private fun NavigationSuiteItem(
                     result = Unit,
                 )
             }
-        },
+        }
+    }
+}
+
+@Composable
+private fun NavigationSuiteItem(
+    tab: TopLevelRoute,
+    tabNavigator: Navigator,
+    navigationSuiteType: NavigationSuiteType,
+) {
+    val selected = tabNavigator.current == tab
+    val options = tab.options(selected)
+
+    NavigationSuiteItem(
+        navigationSuiteType = navigationSuiteType,
+        selected = selected,
+        onClick = rememberTabClick(tab, tabNavigator),
         icon = {
             Icon(
                 painter = options.icon,
