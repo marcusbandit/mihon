@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -20,7 +21,9 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.manga.ChapterList
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import mihon.bandit.series.SeriesRows
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Flag
 import mihon.icons.materialsymbols.roundedfilled.Flag
@@ -35,20 +38,27 @@ internal fun rememberMarkedChapters(chapters: List<ChapterList>, descending: Boo
     return remember(chapters, descending, progress) { progress.mark(chapters, descending) }
 }
 
-/** Scrolls [listState], which ends with [chapters], to the tracker's line, or null when there is none. */
+/** Scrolls [listState], which ends with [rows], to the tracker's line, or null when there is none. */
 @Composable
-internal fun scrollToTrackerMarkAction(chapters: List<ChapterList>, listState: LazyListState): AppBar.Action? {
+internal fun scrollToTrackerMarkAction(rows: SeriesRows, listState: LazyListState): AppBar.Action? {
     val scope = rememberCoroutineScope()
-    val markIndex = remember(chapters) { chapters.indexOfFirst { it is ChapterList.TrackerMark } }
-    if (markIndex == -1) return null
+    if (rows.unfolded.none { it is ChapterList.TrackerMark }) return null
+    val isFoldedAway = rows.shown.none { it is ChapterList.TrackerMark }
     return AppBar.Action(
         title = stringResource(R.string.bandit_scroll_to_progress),
         icon = MaterialSymbols.Rounded.Flag,
         onClick = {
             scope.launch {
+                val chapters = if (isFoldedAway) rows.unfolded else rows.shown
+                if (isFoldedAway) {
+                    val unfoldedCount = listState.layoutInfo.totalItemsCount - rows.shown.size + chapters.size
+                    rows.onToggleFold()
+                    snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it == unfoldedCount }
+                }
                 val layoutInfo = listState.layoutInfo
                 listState.animateScrollToItem(
-                    index = layoutInfo.totalItemsCount - chapters.size + markIndex,
+                    index = layoutInfo.totalItemsCount - chapters.size +
+                        chapters.indexOfFirst { it is ChapterList.TrackerMark },
                     // Clear of the top bar, with the next chapters to read in view above it
                     scrollOffset = -layoutInfo.viewportSize.height / 3,
                 )

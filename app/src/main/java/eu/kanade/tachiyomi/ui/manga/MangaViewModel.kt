@@ -1232,6 +1232,9 @@ sealed class ChapterList {
     data class TrackerMark(val progress: TrackerProgress) : ChapterList()
 
     @Immutable
+    data class ReadFold(val count: Int, val expanded: Boolean, val isAnySelected: Boolean) : ChapterList()
+
+    @Immutable
     data class Item(
         val chapter: Chapter,
         val downloadState: Download.State,
