@@ -1,4 +1,4 @@
-# Mihon Bandit
+# Itadaki
 
 A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next to Mihon as `app.mihon.bandit` and
 updates itself from this repo's releases.
@@ -75,7 +75,7 @@ somewhere safe outside the repo; GitHub can't hand a secret back.
 ## Known limits
 
 - Tracker logins use Mihon's redirect links, so with Mihon installed too, Android asks which app should finish the
-  login. Pick Mihon Bandit.
+  login. Pick Itadaki.
 - Release builds keep upstream's version code, since upstream's data migrations are keyed on it, and only the
   version name carries the fork's release number. Android installs an update with an equal version code.
 - Outside incognito mode, a hidden series still says it's in the library when you find it in its source, counts in
