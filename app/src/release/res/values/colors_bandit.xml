@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Upstream's accent, used by the light splash screen, notifications and launcher shortcuts -->
+    <color name="accent_blue">#E5432D</color>
+</resources>
