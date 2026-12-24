@@ -191,9 +191,9 @@ jobs:
           set -euo pipefail
           out=app/build/outputs/apk/release
           mkdir -p "$RUNNER_TEMP/dist"
-          mv "$out/app-universal-release.apk" "$RUNNER_TEMP/dist/mihon-bandit-$TAG.apk"
+          mv "$out/app-universal-release.apk" "$RUNNER_TEMP/dist/itadaki-$TAG.apk"
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-            mv "$out/app-$abi-release.apk" "$RUNNER_TEMP/dist/mihon-bandit-$abi-$TAG.apk"
+            mv "$out/app-$abi-release.apk" "$RUNNER_TEMP/dist/itadaki-$abi-$TAG.apk"
           done
 
           # Every rebase rewrites the fork's commits, so upstream's new commits and the fork's own are listed apart
