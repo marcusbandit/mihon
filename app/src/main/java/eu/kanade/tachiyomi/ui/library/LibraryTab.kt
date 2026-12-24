@@ -37,6 +37,7 @@ import mihon.bandit.hidden.hideSelectionAction
 import mihon.bandit.library.ChangeCategoryDialog
 import mihon.bandit.library.ReadingSection
 import mihon.bandit.library.UpdateLibraryButton
+import mihon.bandit.library.continueReadingCard
 import mihon.bandit.library.hiatusSelectionAction
 import mihon.core.navigation.CategoryRoute
 import mihon.core.navigation.GlobalSearchRoute
@@ -69,6 +70,8 @@ fun LibraryTab() {
     val settingsViewModel = metroViewModel<LibrarySettingsViewModel>()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val hiatusIds by viewModel.hiatusIds.collectAsStateWithLifecycle()
+
+    val continueCard = continueReadingCard(wanted = state.searchQuery == null, enabled = !state.selectionMode)
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -166,6 +169,7 @@ fun LibraryTab() {
             else -> {
                 LibraryContent(
                     categories = state.displayedCategories,
+                    continueCard = continueCard,
                     searchQuery = state.searchQuery,
                     selection = state.selection,
                     contentPadding = contentPadding,
