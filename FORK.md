@@ -1,7 +1,7 @@
 # Itadaki
 
-A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next to Mihon as `app.mihon.bandit` and
-updates itself from this repo's releases.
+A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next to Mihon as
+`com.marcusrosado.itadaki` and updates itself from this repo's releases.
 
 ## What it changes
 
@@ -77,6 +77,9 @@ somewhere safe outside the repo; GitHub can't hand a secret back.
 
 - Tracker logins use Mihon's redirect links, so with Mihon installed too, Android asks which app should finish the
   login. Pick Itadaki.
+- Releases up to v0.21.3-bandit.8 were a separate app, Mihon Bandit (`app.mihon.bandit`). To move, make a backup there,
+  restore it in Itadaki and pick the same storage folder, which keeps the downloads. A backup leaves out which series
+  are in Hiatus, and tracker logins unless you include sensitive settings.
 - Pictures saved since the app was renamed go to `Pictures/Itadaki`. Earlier ones stay in `Pictures/Mihon Bandit`.
 - Release builds keep upstream's version code, since upstream's data migrations are keyed on it, and only the
   version name carries the fork's release number. Android installs an update with an equal version code.

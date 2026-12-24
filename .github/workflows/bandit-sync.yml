@@ -31,7 +31,7 @@ env:
 jobs:
   sync:
     name: Rebase, build and release
-    if: github.repository == 'marcusbandit/mihon'
+    if: github.repository == 'marcusbandit/itadaki'
     runs-on: 'ubuntu-26.04'
 
     steps:
