@@ -73,13 +73,23 @@ The sync workflow needs:
 Every release must be signed with the same key, or updates stop installing over the app. Keep a copy of the keystore
 somewhere safe outside the repo; GitHub can't hand a secret back.
 
+## Moving from Mihon Bandit
+
+Releases up to v0.21.3-bandit.8 were a separate app, Mihon Bandit (`app.mihon.bandit`). Android installs Itadaki next to
+it, with an empty library. To move:
+
+1. In Mihon Bandit, write down the series you marked as on hiatus yourself. Then create a backup in More > Data and
+   storage, with sensitive settings included to stay logged in to trackers.
+2. In Itadaki, pick the same storage folder, which keeps the downloads, and restore the backup.
+3. Install or trust your extensions again.
+4. Mark those series as on hiatus again. Until you do, their trackers go back to the status from before the hiatus.
+5. Uninstall Mihon Bandit once your library looks right. Do it before logging in to a tracker, or the login can end up in
+   the old app.
+
 ## Known limits
 
 - Tracker logins use Mihon's redirect links, so with Mihon installed too, Android asks which app should finish the
   login. Pick Itadaki.
-- Releases up to v0.21.3-bandit.8 were a separate app, Mihon Bandit (`app.mihon.bandit`). To move, make a backup there,
-  restore it in Itadaki and pick the same storage folder, which keeps the downloads. A backup leaves out which series
-  are in Hiatus, and tracker logins unless you include sensitive settings.
 - Pictures saved since the app was renamed go to `Pictures/Itadaki`. Earlier ones stay in `Pictures/Mihon Bandit`.
 - Release builds keep upstream's version code, since upstream's data migrations are keyed on it, and only the
   version name carries the fork's release number. Android installs an update with an equal version code.

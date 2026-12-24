@@ -198,6 +198,8 @@ jobs:
 
           # Every rebase rewrites the fork's commits, so upstream's new commits and the fork's own are listed apart
           {
+            echo "Coming from Mihon Bandit? Itadaki installs as a new app, so [move your library over](https://github.com/$GH_REPO/blob/main/FORK.md#moving-from-mihon-bandit) with a backup."
+            echo
             echo "Based on mihonapp/mihon@${UPSTREAM_SHA:0:7}."
             if [ -n "$PREVIOUS" ]; then
               echo
