@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.manga.components.MangaCover
+import mihon.bandit.ui.coverOrigin
+import mihon.bandit.ui.rememberCoverOpener
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
@@ -62,6 +64,11 @@ private val ContinueReadingButtonIconSizeLarge = 20.dp
 private val ContinueReadingButtonGridPadding = 6.dp
 private val ContinueReadingButtonListSpacing = 8.dp
 
+private val GridCoverShape = RoundedCornerShape(20.dp)
+
+/** Follows [GridCoverShape] at the item's padding around the cover. */
+private val GridItemShape = RoundedCornerShape(24.dp)
+
 private const val GRID_SELECTED_COVER_ALPHA = 0.76f
 
 /**
@@ -80,9 +87,13 @@ fun MangaCompactGridItem(
     coverBadgeStart: @Composable (RowScope.() -> Unit)? = null,
     coverBadgeEnd: @Composable (RowScope.() -> Unit)? = null,
 ) {
+    val openCover = rememberCoverOpener(coverData.mangaId)
     GridItemSelectable(
         isSelected = isSelected,
-        onClick = onClick,
+        onClick = {
+            openCover()
+            onClick()
+        },
         onLongClick = onLongClick,
     ) {
         MangaGridCover(
@@ -90,8 +101,10 @@ fun MangaCompactGridItem(
                 MangaCover.Book(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .coverOrigin(coverData.mangaId)
                         .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                     data = coverData,
+                    shape = GridCoverShape,
                 )
             },
             badgesStart = coverBadgeStart,
@@ -127,7 +140,7 @@ private fun BoxScope.CoverTextOverlay(
 ) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp))
+            .clip(GridCoverShape)
             .background(
                 Brush.verticalGradient(
                     0f to Color.Transparent,
@@ -186,9 +199,13 @@ fun MangaComfortableGridItem(
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueReading: (() -> Unit)? = null,
 ) {
+    val openCover = rememberCoverOpener(coverData.mangaId)
     GridItemSelectable(
         isSelected = isSelected,
-        onClick = onClick,
+        onClick = {
+            openCover()
+            onClick()
+        },
         onLongClick = onLongClick,
     ) {
         Column {
@@ -197,8 +214,10 @@ fun MangaComfortableGridItem(
                     MangaCover.Book(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .coverOrigin(coverData.mangaId)
                             .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                         data = coverData,
+                        shape = GridCoverShape,
                     )
                 },
                 badgesStart = coverBadgeStart,
@@ -248,7 +267,7 @@ private fun MangaGridCover(
         if (badgesStart != null) {
             BadgeGroup(
                 modifier = Modifier
-                    .padding(4.dp)
+                    .padding(8.dp)
                     .align(Alignment.TopStart),
                 content = badgesStart,
             )
@@ -257,7 +276,7 @@ private fun MangaGridCover(
         if (badgesEnd != null) {
             BadgeGroup(
                 modifier = Modifier
-                    .padding(4.dp)
+                    .padding(8.dp)
                     .align(Alignment.TopEnd),
                 content = badgesEnd,
             )
@@ -276,7 +295,7 @@ private fun GridItemTitle(
     Text(
         modifier = modifier,
         text = title,
-        fontSize = 12.sp,
+        fontSize = 13.sp,
         lineHeight = 18.sp,
         minLines = minLines,
         maxLines = maxLines,
@@ -298,7 +317,7 @@ private fun GridItemSelectable(
 ) {
     Box(
         modifier = modifier
-            .clip(MaterialTheme.shapes.small)
+            .clip(GridItemShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,

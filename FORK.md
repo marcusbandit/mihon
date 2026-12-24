@@ -42,7 +42,11 @@ A personal fork of [Mihon](https://github.com/mihonapp/mihon). It installs next 
 - A series' page takes its colours from its cover, which fills the top of the page. The large button goes on with the
   next chapter, or says when one is expected once you've read them all. Read chapters at the old end of the list fold
   into one row, unless a filter is on.
-- On phones the tab bar floats over the page.
+- A card above the library's covers goes on with the series you last read, while it has something left to read. It
+  scrolls away with the covers.
+- On phones the tab bar floats over the page. A cover you tap grows into its series' page and shrinks back when you
+  leave.
+- Covers show their titles below them unless you pick another display mode.
 - Library updates run every 12 hours on any unmetered network by default, and skip only finished series.
 - The library's update button checks the sections and categories you pick, whatever the restrictions say. Press and hold
   it to pick them. Caught up and Hiatus are picked to begin with.
